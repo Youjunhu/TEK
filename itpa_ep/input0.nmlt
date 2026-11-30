@@ -10,7 +10,7 @@
   nrad = 128
   mtor = 16 !must be an even number (required by the FFT algorithm I used)
   mpol = 129 !equilibrium poloidal gridpoint number, be odd, and (mpol-1)/(numproc/ntube) must be an integer
-  ntube = 4
+  mpar = 32
   !poloidal_angle_type='straight-field-line'
   !poloidal_angle_type='equal-arc'
   poloidal_angle_type = 'equal-volume'

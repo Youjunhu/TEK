@@ -5,32 +5,31 @@
   /
 
   &control_nmlt
-  pfn_inner = 0.05
-  pfn_bdry = 0.6
-  nrad = 258
-  mtor = 16 !must be an even number (required by the FFT algorithm I used)
-  mpol = 129 !equilibrium poloidal gridpoint number
-  mpar = 16 !(mpol-1)/mpar should be an integer
-  poloidal_angle_type='straight-field-line'
-  !poloidal_angle_type='equal-arc'
+  pfn_inner = 0.15
+  pfn_bdry = 0.55
+  nrad = 256
+  mtor = 256 !must be an even number (required by the FFT algorithm I used)
+  mpol = 129 !equilibrium poloidal gridpoint number, be odd, and (mpol-1)/(numproc/ntube) must be an integer
+  
+    mpar = 16
+  !poloidal_angle_type='straight-field-line'
+  poloidal_angle_type='equal-arc'
   !poloidal_angle_type = 'equal-volume'
   !poloidal_angle_type='Boozer'
-  nsegment = 19 !toroidal box is 1/nsegment of the full torus
+  nsegment = 2 !toroidal box is 1/nsegment of the full torus
   nh_min = 0  !non-negative
-  nh_max = 1  !non-negative
-  dt_omega_i_axis = 1.0d0 !time step size
+  nh_max = 15  !non-negative
   kstart = 0
-  kend = 32001
+  kend = 8000
+  dt_omega_i_axis = 1.0d0 !time step size
   filter_radial = .false.
   ismooth = 0
   space_charge_switch = 0
   diagnosis = .false.
-  iplot_mode_structure = 100
-  store_restart_data = .false.
+  iplot_mode_structure = 2000
+   store_restart_data = .false.
   fk_switch = 0
   adiabatic_electrons = .false.
-  polarization_method = 'spectrum'
-  mfilter = .false.
   nsm = 2 !number of gk species
   /
 
@@ -40,13 +39,13 @@
   nm_gk_per_cell(:) = 64, 64
   gk_flr(:) = .true., .false.
   density_file = "cbc/ni.txt", "cbc/ni.txt"
-  density_unit = 2.0, 2.0 !value in m^(-3)
+  density_unit = xxx, xxx !value in m^(-3)
   density_radcor = "poloidal-flux", "poloidal-flux"
   temperature_file = "cbc/ti.txt", "cbc/ti.txt"
   temperature_unit = 1.6022d-16, 1.6022d-16 !value in Joule
   temperature_radcor = "poloidal-flux", "poloidal-flux"
   gk_spatial_loading_scheme = 1, 1 !1=>uniform in (psi,theta,alpha) coordinates; 2=>uniform in real space
-  gk_velocity_loading_scheme = 2, 2
+  gk_velocity_loading_scheme = 3, 3
   gk_nonlinear = 1, 1
   /
 
