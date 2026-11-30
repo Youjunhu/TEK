@@ -25,81 +25,96 @@ contains
     s(:) = sx(:) !store the result in the complex array.
   end subroutine 
   
-  subroutine mfilter_for_n0(s, n)
-    ! The n=0 mode is often numerically unstable if we keep all m harmonics
-    ! m filtering (usually retain only m=0) is needed to make the simulation stable
+  
+  subroutine mfilter_for_each_n(s, nx, kn)
     use constants, only: p_, ii, twopi, pi
-    use magnetic_coordinates, only: nz => mpar
-    use domain_decomposition, only: tclr, gclr, ntube, grid_comm, tube_comm
+    use magnetic_coordinates, only: nsegment, nrad, nz => mpar
+    use radial_module, only: qrad
+    use control_parameters, only: nh_min, nh_max
+    use domain_decomposition, only: tclr, ntube, grid_comm, tube_comm, theta_start
     use mpi
     implicit none
-    integer, intent(in) :: n !radial
-    complex(p_), intent(inout) :: s(n)
-    integer, parameter :: mupp = 0 !poloidal harmonics m in [-mupp:mupp], basis funtions: exp(ii*m*theta)
+    integer, intent(in) :: nx, kn !radial, toroidal_harmonic
+    complex(p_), intent(inout) :: s(nx)
+    integer, parameter :: mupp = 5, resolution = 20
+    complex(p_) :: coef(-mupp:mupp)
     logical, save :: is_first = .true.
-    integer, save :: my_start, my_end, spacing, my_range
+    integer, save :: my_start, my_end, span, my_range, nzz
     integer, allocatable, save :: recvcounts(:), displacement(:)
-    complex(p_), allocatable, save :: wexp1(:,:), wexp2(:)
-    complex(p_), allocatable :: coef(:,:)
-    real(p_), allocatable :: my_sz(:), sz(:,:), my_sx(:), sx(:)
-    integer :: i, j, k, ierr
+    complex(p_), allocatable, save :: wexp1(:,:,:,:), wexp2(:,:,:)
+    complex(p_), allocatable :: sz(:,:), szz(:,:), my_filtered(:), filtered(:)
+    integer :: i, i0, j, km, ierr, nq0, nh
+    real(p_) :: theta, theta0, c
 
-    if (is_first .eqv. .true.) then !needs to be genreated only for the first time
+    if (is_first .eqv. .true.) then !do this only the first time of entering this subroutine
        is_first = .false.
-       spacing = n/ntube
-       my_start = TCLR*spacing + 1
-       my_end = my_start + (spacing-1)
-       if(TCLR == ntube-1) my_end = n !the last process handles all the remainder if n is not a perfect multiple of ntube
+       span = nx/ntube   ! radial decomposition
+       my_start = TCLR*span + 1
+       my_end = my_start + (span-1)
+       if(TCLR == ntube-1) my_end = nx !last process handles all the remainder if nx is not a perfect multiple of ntube
        my_range = my_end - my_start + 1
        allocate(recvcounts(0:ntube-1))
        allocate(displacement(0:ntube-1))
-       recvcounts(:) = spacing
-       recvcounts(ntube-1) = recvcounts(ntube-1)+(n-spacing*ntube) !last process contains additional elements
+       recvcounts(:) = span
+       recvcounts(ntube-1) = recvcounts(ntube-1) + (nx-span*ntube) ! last process contains additional elements
        do i = 0, ntube-1
-          displacement(i) = i * spacing
+          displacement(i) = i * span
        enddo
-       allocate(wexp1(0:nz-1, -mupp:mupp))
-       allocate(wexp2(-mupp:mupp))
-       do k = -mupp, mupp
-          do i = 0, nz-1
-             wexp1(i,k) = exp(-ii*k*(-pi+i*twopi/nz))
+       nzz = nz*resolution ! more dense z grid to resolve high m harmonics
+       allocate(wexp1(0:nzz-1, -mupp:mupp, my_start:my_end, nh_min:nh_max))
+       allocate(wexp2(-mupp:mupp, my_start:my_end, nh_min:nh_max))
+       do nh = nh_min, nh_max
+          do j = my_start, my_end
+             nq0 = nint(nsegment*nh*qrad(j+1))
+             do km = -mupp, mupp
+                do i = 0, nzz-1
+                   theta = -pi + i*twopi/nzz
+                   wexp1(i, km, j, nh) = exp(-ii*(km - nq0)*theta)
+                enddo
+                wexp2(km, j, nh) = exp(+ii*(km - nq0)*theta_start)
+             enddo
           enddo
-          wexp2(k) = exp(+ii*k*(-pi+gclr*twopi/nz))
        enddo
     endif
 
-    allocate(my_sz(my_start:my_end))
-    allocate(sz(my_start:my_end, 0:nz-1))
-    allocate(coef(-mupp:mupp, my_start:my_end))
-    allocate(my_sx(my_start:my_end))
-    allocate(sx(n))
-
-    my_sz(:) = real(s(my_start:my_end))
-    call mpi_allgather(my_sz(:), my_range, MPI_real8, sz, my_range, MPI_real8, tube_comm, ierr)
-
-    do j = my_start, my_end
-       do k = -mupp, mupp
-          coef(k,j) = sum(sz(j,:)*wexp1(:,k)) ! Fourier expansion coefficient
-       enddo
-       my_sx(j) = real(sum(coef(:,j)*wexp2(:))/nz)  ! Inverse Fourier Transform, and convert the type to real
+    allocate(sz(my_start:my_end, 0:nz))
+    call mpi_allgather(s(my_start:my_end), my_range, MPI_complex16, sz, my_range, MPI_complex16, tube_comm, ierr)
+    sz(my_start:my_end, nz) = sz(my_start:my_end, 0) * exp(ii*nsegment*kn*qrad(my_start+1:my_end+1)*twopi)
+    allocate(szz(my_start:my_end, 0:nzz-1))
+    do i = 0, nzz-1
+       i0 = i/resolution
+       theta0 = -pi + i0*twopi/nz
+       theta = -pi + i*twopi/nzz
+       c = (theta - theta0)/(twopi/nz)
+       szz(my_start:my_end, i) = (1-c)*sz(my_start:my_end, i0) + c*sz(my_start:my_end, i0+1)
+       szz(my_start:my_end, i) = szz(my_start:my_end, i)*exp(-ii*nsegment*kn*qrad(my_start+1:my_end+1)*theta)
     enddo
 
-    call mpi_allgatherv(my_sx, my_range, MPI_real8, &
-         &     sx, recvcounts, displacement, MPI_real8, grid_comm, ierr)
+    allocate(my_filtered(my_start:my_end))
+    allocate(filtered(nx))
+    do j = my_start, my_end
+       do km = -mupp, mupp
+          coef(km) = sum(szz(j,:)*wexp1(:,km, j, kn))/nzz ! Fourier expansion coefficient
+       enddo
+       my_filtered(j) = sum(coef(:)*wexp2(:,j, kn))  ! Reconstruction (i.e., Inverse Fourier Transform)
+    enddo
+    call mpi_allgatherv(my_filtered, my_range, MPI_complex16, &
+         &     filtered, recvcounts, displacement, MPI_complex16, grid_comm, ierr)
 
-    s(:) = sx(:) !store the result in the complex array.
-  end subroutine mfilter_for_n0
+    s(:) = filtered(:) * exp(ii*nsegment*kn*qrad(2:nrad-1)*theta_start)
+  end subroutine mfilter_for_each_n
 
-  subroutine mfilter_for_each_n(s, nx, kn)
+
+  subroutine mfilter_for_n0(s, nx)
     use constants, only: p_, ii, twopi, pi
     use magnetic_coordinates, only: nsegment, nrad, nz => mpar
     use radial_module, only: qrad
     use domain_decomposition, only: tclr, gclr, ntube, grid_comm, tube_comm, theta_start
     use mpi
     implicit none
-    integer, intent(in) :: nx, kn !radial, toroidal_harmonic
+    integer, intent(in) :: nx !radial, toroidal_harmonic
     complex(p_), intent(inout) :: s(nx)
-    integer, parameter :: mupp = 5, resolution = 20
+    integer, parameter :: kn=0, mupp = 1, resolution = 10
     complex(p_) :: coef(-mupp:mupp)
     logical, save :: is_first = .true.
     integer, save :: my_start, my_end, span, my_range, nzz
@@ -168,9 +183,8 @@ contains
          &     filtered, recvcounts, displacement, MPI_complex16, grid_comm, ierr)
 
     s(:) = filtered(:) * exp(ii*nsegment*kn*qrad(2:nrad-1)*theta_start)
-  end subroutine mfilter_for_each_n
-
-
+  end subroutine mfilter_for_n0
+  
   subroutine toroidal_filter(field,m,n)
     use constants,only:p_
     use magnetic_coordinates,only:nsegment !computational toroidal region is 1/nsegment of the full torus
@@ -298,14 +312,15 @@ contains
   end subroutine radial_sine_filter_core
 
   subroutine radial_sine_high_pass(s, m, n)
+    ! The first few sine harmonics of n=0 (i.e. low kx) are less accurately solved, and this inaccuracy often gives rise to numerical instability. So it's better to remove them.
     use constants, only: p_
     implicit none
     integer, intent(in) :: m, n
     real(p_), intent(inout) :: s(0:m-1, 0:n-1)
-    integer, parameter :: jcut = 2
+    integer, parameter :: kx_cut = 2
     integer :: i, j
     do j = 0, n-1
-       if(j < jcut) s(:, j) = 0._p_
+       if(j < kx_cut) s(:, j) = 0._p_
     enddo
   end subroutine radial_sine_high_pass
 

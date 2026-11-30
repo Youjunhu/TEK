@@ -49,7 +49,7 @@ contains
     tmax = maxval(t)
 
     !set different initial seeds for different myid or ns, so that the random number series are not identical
-    iseed = 27777 + myid*10000 + ns*1111
+    iseed = 27777 + myid*1030978 + ns*123111
     tmp = random_yj(iseed) !to trigger the use of the iseed, the generated random number is not used, 
 
     select case(gk_spatial_loading_scheme(ns))

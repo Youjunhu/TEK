@@ -394,8 +394,8 @@ subroutine oned_sine_transform2(s, s_dst, m, n) !calculating 1d DST of s(:,:) al
   use constants,only:p_
   implicit none
   integer, intent(in) :: m, n
-  real(p_), intent(in) :: s(0:m-1,0:n-1)
-  real(p_), intent(out) :: s_dst(0:m-1,0:n-1)
+  real(p_), intent(in) :: s(0:m-1, 0:n-1)
+  real(p_), intent(out) :: s_dst(0:m-1, 0:n-1)
  ! type(C_PTR) :: plan !a pointer, which needs to be distoried, otherwise may cause memory leak
   integer:: i
   !plan =fftw_plan_r2r_1d(n, in(1,:), s_dst(1,:), FFTW_RODFT00, FFTW_ESTIMATE)

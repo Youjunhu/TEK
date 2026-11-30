@@ -118,7 +118,8 @@ module control_parameters
   logical :: adiabatic_electrons, mfilter
   logical :: store_restart_data
   integer  :: iplot_mode_structure
-  logical  :: filter_radial, diagnosis !if ture, output additional testing information
+  logical  :: n0_radial_filter  ! if true, filter the n=0 harmonic to remove low kx components
+  logical  :: diagnosis ! if ture, output additional testing information
   integer  :: order_faraday_scheme
   integer :: space_charge_switch, fk_switch
   integer :: ismooth

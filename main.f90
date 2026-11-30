@@ -92,9 +92,10 @@ program main
   endif
 
   !ntube is the number of mpi processors per z cell, mainly for particle parallelization,
-  !also for radial parallization and toroidal mode number parallization
+  !also used for radial parallization and toroidal mode number parallization
   ntube = numprocs/mpar
-  nvp = mpar
+  if(myid==0) write(*,*) 'Number of mpi processors per z-cell, ntube=', ntube
+  nvp = mpar ! number of z domains in z domain decomposition
   GCLR = INT(myid/ntube)
   TCLR = MOD(myid,ntube)
   CALL MPI_COMM_SPLIT(MPI_COMM_WORLD, GCLR, TCLR, GRID_COMM, ierr)
@@ -149,6 +150,7 @@ program main
   vthermal(:) = sqrt(2*tgk0(:)*kev/mass_gk(:))
   if(myid==0) write(*,'(A30, 10ES16.4)') 'velocity unit (m/s) =', vu
   if(myid==0) write(*,'(A30, 10ES16.4)') 'vu/vthermal=', vu/vthermal
+    if(myid==0) write(*,'(A30, 10ES16.4)') 'Temperature unit (keV)', Tu
   if(myid==0) write(*,*) 'mtor, nrad, mpar =', mtor, nrad, mpar
 
   call allocate_field_matrix(mtor, nrad)
@@ -407,10 +409,10 @@ subroutine read_parameters()
   use constants, only: p_
   use control_parameters, only: kstart,kend,dt_omega_i_axis, &
        &  poloidal_angle_type,iplot_mode_structure,&
-       & filter_radial, store_restart_data, &
+       & n0_radial_filter, store_restart_data, &
        & fk_switch, space_charge_switch, adiabatic_electrons, &
        &   diagnosis, ismooth, nh_min, nh_max, polarization_method, mfilter
-  use magnetic_coordinates, only: nrad,mpol,mtor, mpar, pfn_inner, pfn_bdry,nsegment
+  use magnetic_coordinates, only: nrad,mpol,mtor, mpar, x_inner, x_outer, x_bdry_coordinate, nsegment
   use domain_decomposition, only: myid
   use gk_module, only : nsm
   use mpi
@@ -418,8 +420,8 @@ subroutine read_parameters()
   integer:: u,ierr
   namelist/control_nmlt/kstart,kend,dt_omega_i_axis, &
        & iplot_mode_structure,&
-       & filter_radial, store_restart_data, &
-       & poloidal_angle_type,nsegment, nrad, mpol,mtor,pfn_inner, pfn_bdry, mpar, &
+       & n0_radial_filter, store_restart_data, &
+       & poloidal_angle_type,nsegment, nrad, mpol,mtor,x_inner, x_outer, x_bdry_coordinate, mpar, &
        & fk_switch, space_charge_switch, adiabatic_electrons, &
        &  nh_min, nh_max, diagnosis, ismooth, nsm, polarization_method, mfilter
 

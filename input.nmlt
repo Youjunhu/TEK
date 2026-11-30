@@ -5,12 +5,13 @@
   /
 
   &control_nmlt
-  pfn_inner = 0.1
-  pfn_bdry = 0.6
+  x_inner = 0.0387146
+  x_outer = 0.6319668836016268
+  x_bdry_coordinate = 'normalized_toroidal_flux' ! choose 'normalized_poloidal_flux' or 'normalized_toroidal_flux'
   nrad = 258
   mtor = 16 !must be an even number (required by the FFT algorithm I used)
-  mpol = 128 !equilibrium poloidal gridpoint number in [-pi:pi], and (mpol-1)/mpar must be an integer
   mpar = 16 ! number of parallel (z) gridpoints
+  mpol = 129 !equilibrium poloidal gridpoint number in [-pi:pi], and (mpol-1)/mpar must be an integer
   poloidal_angle_type='straight-field-line'
   !poloidal_angle_type='equal-arc'
   !poloidal_angle_type = 'equal-volume'
@@ -21,7 +22,7 @@
   dt_omega_i_axis = 1.0d0 !time step size
   kstart = 0
   kend = 1
-  filter_radial = .false.
+  n0_radial_filter = .false.
   ismooth = 0
   space_charge_switch = 0
   diagnosis = .false.

@@ -6,7 +6,8 @@ module magnetic_coordinates
   !(mpol, mtor, nrad) is number of gridpoints along the (poloidal, toroidal, radial) direction, respectively.
   !mpar is number of poloidal gridpoints for perturbed field
   real(p_), dimension(:), allocatable :: xgrid, ygrid, zgrid  !(radial, toroidal, poloidal) grid
-  real(p_) :: pfn_inner, pfn_bdry, radial_width
+  real(p_) :: x_inner, x_outer,  pfn_inner, pfn_bdry, radial_width
+  character(len=50) :: x_bdry_coordinate
   real(p_) :: dtheta, dradcor, dtor
   real(p_) :: xlow, xupp
   integer :: nsegment !computational region is 1/nsegment of the full torus
@@ -190,6 +191,7 @@ subroutine construct_magnetic_coordinates()
      !minor_r_array(j) = r_axis - r_mag_surf0(1,j) !defined on the high-field-side midplane
      minor_r_array(j) = (maxval(r_mag_surf0(:,j))-minval(r_mag_surf0(:,j)))/2
   enddo
+
   call one_dimensional_derivative(nrad, pfn, minor_r_array, minor_r_prime_array) !to be used as interpolating table
   !call spline3ders(pfn(:), minor_r_array(:), pfn(:), dynew=minor_r_prime_array(:))
 
@@ -277,9 +279,11 @@ end subroutine construct_magnetic_coordinates
 subroutine choose_radial_grids()
   use constants, only: p_
   use domain_decomposition, only: myid
+  use radial_module, only: npsi, pfn_npsi, tfn_npsi
+  use interpolate_module, only: linear_1d_interpolate_nonuniform
   use radial_module, only: psi_axis, psi_lcfs, j_fixed, radcor_fixed
   use magnetic_field, only: radcor_as_func_of_pfn, tfn_func_pfn
-  use magnetic_coordinates, only: nrad, pfn_inner, pfn_bdry, &
+  use magnetic_coordinates, only: nrad, x_inner, x_outer, x_bdry_coordinate, pfn_inner, pfn_bdry, &
        & pfn, tfn, GSpsi_array,GSpsi_prime, xgrid,dradcor, & !output
        & xlow, xupp, & !as output
        & radial_width !as output
@@ -287,6 +291,17 @@ subroutine choose_radial_grids()
   real(p_) :: dpfn
   integer :: j, u
 
+  if (x_bdry_coordinate == 'normalized_toroidal_flux') then
+     call linear_1d_interpolate_nonuniform(npsi, tfn_npsi, pfn_npsi, x_inner, pfn_inner)
+     call linear_1d_interpolate_nonuniform(npsi, tfn_npsi, pfn_npsi, x_outer, pfn_bdry)
+  elseif (x_bdry_coordinate == 'normalized_poloidal_flux') then
+     pfn_inner = x_inner
+     pfn_bdry = x_outer
+  else
+      stop '*****Please choose the radial coordinate used in specifying the radial boundary'
+  endif
+  ! x coordinates used in the simulation is always the normalized_poloidal_flux,
+  ! no matter what coordinate is used in specifying the boundary value
   allocate(pfn(nrad))
   allocate(tfn(nrad))  
   allocate(GSpsi_array(nrad))

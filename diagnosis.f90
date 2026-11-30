@@ -424,9 +424,7 @@ subroutine mode_evolution(t, s, m, n, file_unit)
   integer :: i0, j0, j
 
   i0 = m/2 ! Toroidal location
-  !j0 = n/2 ! Radial location
   write(file_unit,'(3000(1pe18.4))') t, (s(i0, j),  j = 1, n, 4)
-  !write(file_unit,'(3000(1pe18.4))') t, s(i0, j0)
 
 end subroutine mode_evolution
 

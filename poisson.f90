@@ -76,7 +76,7 @@ contains
     use constants, only: p_, zero, elementary_charge
     use magnetic_coordinates, only: m=>mtor, n=>nrad, jacobian_av, abs_jacobian, &
          & mpar, xgrid, dradcor, dtor
-    use control_parameters, only: fk_switch, filter_radial, dt_omega_i_axis, &
+    use control_parameters, only: fk_switch, n0_radial_filter, dt_omega_i_axis, &
          & ismooth, nh_min, nh_max, adiabatic_electrons, mfilter
     use gk_radial_profiles, only : density_object, temperature_object
     use normalizing,only: tu,qu, nu
@@ -96,7 +96,7 @@ contains
     complex(p_), intent(out) :: phi_dft(0:m-1, n-2)
     real(p_) :: density(0:m-1,n), source(0:m-1,n-2), source_dst(0:m-1,n-2), phi(0:m-1,n-2)
     complex(p_) :: source_dft(0:m-1, n-2), phix_dft(0:m-1, n-2)
-    real(p_) :: signal_dst(1:1, n-2), signal(1:1, n-2)
+    real(p_) :: signal_dst(1, n-2), signal(1, n-2)
     real(p_) :: phi_n0(n-2), sum_phi(n-2), av_phi(n-2)
     integer :: kn, ierr, j,i, it, jeq
     real(p_) :: coeff, x
@@ -109,12 +109,12 @@ contains
 
     call oned_DFT_parallel_version(source, source_dft, m, n-2)
 
-    ! if(nh_min == 0) then !remove harmonics of low kx to suppress numerical instabilities
-    !    call oned_sine_transform2(real(source_dft(0:0,:)), signal_dst, 1, n-2)
-    !    call radial_sine_high_pass(signal_dst, 1, n-2)
-    !    call oned_inverse_sine_transform2(signal_dst, signal, 1, n-2)
-    !    source_dft(0,:) = signal(1,:)
-    ! endif
+    if((n0_radial_filter .eqv. .true.) .and. (nh_min == 0) ) then 
+       call oned_sine_transform2(real(source_dft(0:0,:)), signal_dst, 1, n-2)
+       call radial_sine_high_pass(signal_dst, 1, n-2) !remove harmonics of low kx to suppress numerical instabilities
+       call oned_inverse_sine_transform2(signal_dst, signal, 1, n-2)
+       source_dft(0,:) = signal(1,:)
+    endif
 
     phi_dft = 0 !only some toroidal harmonics will be solved, others are assumed to be zero
 
@@ -213,7 +213,6 @@ subroutine potential_to_cylindrical_field()
   use perturbation_field,only: potential
   use domain_decomposition,only: theta_start,ipol_eq
   use perturbation_field,only: ef_cyl_r_left,ef_cyl_z_left,ef_cyl_phi_left !as output
-  use control_parameters,only: filter_radial
   use constants,only:kev
   use normalizing,only:bn,ln, tu,qu
   use fk_module, only : vn_fk
@@ -236,12 +235,6 @@ subroutine potential_to_cylindrical_field()
 
 
   !smoothing is moved outside of this subroutine
-
-!!$  if(filter_radial.eqv..true.) then !filter over the radial mode number, keeping only low-radial-harmonics of the perturbation
-!!$     call oned_sine_transform2(potential,potential_dst,mtor,nrad) !calculating 1d DST of s(:,:) along the second dimension
-!!$     call radial_sine_filter_core(potential_dst,mtor,nrad)
-!!$     call oned_inverse_sine_transform2(potential_dst,potential,mtor,nrad)
-!!$  endif
 
   call x_derivative  (potential(:,:,1),potential_psi)
   call y_derivative(potential(:,:,1),potential_alpha)

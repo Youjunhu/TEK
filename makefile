@@ -180,5 +180,6 @@ on_hfc:
 	export which_machine=hfc; make
 
 to_hfc:
-	make clean && rsync -avz --delete --exclude=".git" -e "ssh -p 65062  -i ~/Downloads/hfcas_user26_hfeshell.nscc-hf.cn_RsaKey.txt" ./ hfcas_user26@hfeshell.nscc-hf.cn:~/tek/
+	#make clean && rsync -avz --delete --exclude=".git" -e "ssh -p 65062  -i ~/Downloads/hfcas_user26_hfeshell.nscc-hf.cn_RsaKey.txt" ./ hfcas_user26@hfeshell.nscc-hf.cn:~/tek/
+	make clean && rsync -avz --delete  ./ hfc:~/tek/
 
