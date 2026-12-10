@@ -36,7 +36,7 @@ contains
     implicit none
     integer, intent(in) :: nx, kn !radial, toroidal_harmonic
     complex(p_), intent(inout) :: s(nx)
-    integer, parameter :: mupp = 5, resolution = 20
+    integer, parameter :: mupp = 5, resolution = 1
     complex(p_) :: coef(-mupp:mupp)
     logical, save :: is_first = .true.
     integer, save :: my_start, my_end, span, my_range, nzz

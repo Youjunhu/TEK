@@ -9,7 +9,6 @@ contains
   subroutine prepare_poisson_matrix()
     use constants, only: zero, elementary_charge, atom_mass_unit, Mev
     use magnetic_coordinates, only: nrad, xgrid, mtor
-    use gk_radial_profiles, only: density_object, temperature_object
     use control_parameters, only: dt_omega_i_axis, nh_max, adiabatic_electrons, polarization_method
     use gk_module, only: nsm
     use gk_polarization
@@ -32,8 +31,6 @@ contains
           call prepare_polarization_matrix(ns, mmm)
        elseif (polarization_method=='interpolation') then
           call prepare_polarization_matrix20(ns, mmm, nx)
-          !call prepare_polarization_matrix2(ns, mmm, nx)
-          !call prepare_polarization_matrix3(ns, mmm)
        else
           stop 'please specify polariztion matrix: spectrum or interpolation'
        endif
@@ -78,7 +75,7 @@ contains
          & mpar, xgrid, dradcor, dtor
     use control_parameters, only: fk_switch, n0_radial_filter, dt_omega_i_axis, &
          & ismooth, nh_min, nh_max, adiabatic_electrons, mfilter
-    use gk_radial_profiles, only : density_object, temperature_object
+    use adiabatic_e_profiles, only: ne_object, te_object
     use normalizing,only: tu,qu, nu
     !use fk_module,only: mass_i,charge_i
     use gk_module, only : w_unit
@@ -129,18 +126,18 @@ contains
        av_phi(:) = (sum_phi(:)/mpar)/jacobian_av(2:n-1) !magnetic surface averaging
        do j = 1, n-2 !add <phi> to the right-hand side
           x = xgrid(j+1)
-          coeff = (density_object(1)%func(x)/nu)*(elementary_charge/qu)**2/(temperature_object(1)%func(x)/tu)
+          coeff = (ne_object%func(x)/nu)*(elementary_charge/qu)**2/(te_object%func(x)/tu)
           source_dft(0,j) = source_dft(0,j) + av_phi(j)*coeff
        enddo
     endif
 
     call solver_toroidal_mode_number_parallel(poisson_matrix, IPIV, source_dft, phi_dft)
     if(mfilter .eqv. .true.) then
-       do kn = 1, nh_max
+       do kn = max(1, nh_min), nh_max
           call mfilter_for_each_n(phi_dft(kn,:), n-2, kn)
        enddo
     endif
-    do kn = 1, nh_max ! For negative toroidal mode number
+    do kn = max(1, nh_min), nh_max ! For negative toroidal mode number
        phi_dft(m-kn,:) = conjg(phi_dft(kn,:)) !use the Complex conjugate relation
     enddo
     !if(nh_min == 0) call mfilter_for_n0(phi_dft(0,:), n-2)
@@ -155,10 +152,11 @@ contains
 
     do j = 1, ismooth
        call smoothing_along_field_line_core(potential(:,:,1))
+       if(j==ismooth) call update_scalar_at_right_boundary(potential)
     enddo
 
     !call add_antenna(potential) !testing antenna excitation, comment out this line if you do not need
-    
+
     call x_derivative(potential(:,:,1), phix(:,:,1))
     phix(:, 1, 1) = 0; phix(:, n, 1) = 0
     call y_derivative(potential(:,:,1), phiy(:,:,1))

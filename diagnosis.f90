@@ -82,8 +82,9 @@ contains
 
     if(myid==0) then
        do j = 1, nsub
-          jeq = 1 + (j-1)*int(dx/dradcor)
           x =  tmp_xa(j)
+          !jeq = 1 + (j-1)*int(dx/dradcor) !wrong, found by Codex
+          jeq = 1 + int((x-xgrid(1))/dradcor)
           dv(j) = sum(abs(jacobian(1:mpol-1, jeq)))*dx*dtheta*toroidal_range
           ptcl_flux(j) = ptcl_flux(j)*w_unit            *vn_gk(ns)   /dv(j) 
           heat_flux(j) = heat_flux(j)*w_unit*mass_gk(ns)*vn_gk(ns)**3/dv(j) !in unit m^2/s
@@ -92,8 +93,8 @@ contains
 
           density_perturb(j) = density_perturb(j)*w_unit/dv(j) 
           gyro_bohm(j) = sqrt(mass_gk(ns))*sqrt(gkt_func(x,ns)*kev)**3/(minor_a*Baxis**2*charge_gk(ns)**2) !in unit m^2/s
-          gradient = -gkn_func(x,ns)*gkdtdx_func(x,ns)*kev*sum(grad_psi(:,jeq))/mpol !assume constant density
-          diffusivity(j) = 2./3.0*heat_flux(j)/gradient
+          !gradient = -gkn_func(x,ns)*gkdtdx_func(x,ns)*kev*sum(grad_psi(:,jeq))/mpol !assume constant density
+          !diffusivity(j) = 2./3.0*heat_flux(j)/gradient
        enddo
        !write(u1(ns),'(999(1pe20.8))') time, sum(diffusivity)/nsub, sum(diffusivity/gyro_bohm)/nsub, &
        write(u1(ns),'(999(1pe20.8))')  time, sum(heat_flux)/nsub, (heat_flux(j), j=1, nsub)
@@ -118,7 +119,7 @@ contains
     logical, intent(in) :: lost(:)
     real(p_), intent(in) :: w_gk(:), xgc(:), v(:)
     real(p_) :: my_entropy, entropy, my_f1f0, f1f0, tmp
-    integer :: nm, i, k, ierr, nptcl
+    integer :: nm, i, k, ierr, nptcl, nptcl_total
     character(len=64) :: fn1, fn2
     logical, save :: is_first = .true.
     integer, allocatable, save :: u1(:), u2(:)
@@ -148,13 +149,14 @@ contains
        my_entropy = my_entropy + tmp**2
        my_f1f0 = my_f1f0 + tmp
     enddo
-    my_entropy = my_entropy / nptcl
-    my_f1f0 = my_f1f0 / nptcl
+
     call MPI_Reduce(my_entropy, entropy, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
     call MPI_Reduce(my_f1f0,    f1f0,    1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD, ierr)    
-    
-    if(myid==0) write(u1(ns),'(50(1pe20.8))') time, entropy/numprocs
-    if(myid==0) write(u2(ns),'(50(1pe20.8))') time, f1f0/numprocs
+    call MPI_Reduce(nptcl,    nptcl_total,    1, MPI_integer, MPI_SUM, 0, MPI_COMM_WORLD, ierr)        
+
+    if(myid==0) write(u1(ns),'(50(1pe20.8))') time, entropy/nptcl_total
+    if(myid==0) write(u2(ns),'(50(1pe20.8))') time, f1f0/nptcl_total
+
   end subroutine compute_entropy
  
   
@@ -759,8 +761,8 @@ contains
 
     m = size(a,1) !toroidal
     n = size(a,2) !radial
-    nz = nint(nh_max*nsegment*abs(qrad(n/2)))*16/mpar ! poloidal grid number in each domain
-    
+    nz = nint(nh_max*nsegment*abs(qrad(n/2)))*32/mpar ! poloidal grid number in each domain
+    nz = max(nz, 1)
     allocate(perturb(m, n, 0:nz-1))
     allocate(a0(m, n, 0:nz-1), a1(m, n, 0:nz-1))
     allocate(theta(0:nz-1))

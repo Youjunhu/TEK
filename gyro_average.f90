@@ -164,7 +164,7 @@ pure  subroutine gyro_average0(flr, x_ring, y_ring, z_ring, phix, phix_av)
     dz = zarray(2) - zarray(1)
     j = floor(one+(z-zarray(1))/dz)
 
-    if(j>=nz .or. j<=1) then
+    if(j>=nz .or. j<1) then
        fval =0
        return
     endif

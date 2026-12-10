@@ -1,6 +1,6 @@
 module load_gk_mod
 contains
-  subroutine load_gk(ns, nm, xgc, zgc, ygc, vpar_gk,mu_gk,v_gk, ps_vol_gk, w_gk)
+  subroutine load_gk(ns, nm, xgc, zgc, ygc, vpar_gk, upar_gk, mu_gk,v_gk, ps_vol_gk, w_gk, lost)
     use constants,only: p_, one,twopi,pi,two,kev,fourpi, zero
     use magnetic_coordinates,only: xlow, xupp, vol, &
          & mpol,nrad, zgrid, xgrid, tor_shift_mc, &
@@ -22,7 +22,8 @@ contains
     integer, intent(in) :: ns
     integer, intent(inout) :: nm
     real(p_), intent(out) :: xgc(:), zgc(:), ygc(:)
-    real(p_), intent(out) :: vpar_gk(:), mu_gk(:), v_gk(:), ps_vol_gk(:), w_gk(:)
+    real(p_), intent(out) :: vpar_gk(:), upar_gk(:), mu_gk(:), v_gk(:), ps_vol_gk(:), w_gk(:)
+    logical, intent(out) :: lost(:)
 
     integer :: iseed
     integer, parameter :: max_try=10000 !used in rejection method
@@ -37,7 +38,7 @@ contains
     real(p_) :: rptcl(nm), zptcl(nm), phiptcl(nm) !particle locations
     real(p_) :: brval, bphival, vr, vphi, angle, bval,bxval,byval,bzval
     real(p_) :: tor_shift0,   normalizing_factor, t(mpol, 1:nrad), tmax
-    real(p_) :: rg_e(nm), zg_e(nm), phig_e(nm), gaussian_envelope
+    real(p_) :: r_gc(nm), zcly_gc(nm), phi_gc(nm), gaussian_envelope
 
     abs_jacobian_max = maxval(abs(jacobian(:,1:nrad)))
 
@@ -81,26 +82,6 @@ contains
           enddo
           if(j.eq.max_try+1) stop "***stop**, rejection method falied"
        enddo
-    case(3) !nonuniform in real space,  proportional to the equilibrium density n0(x)
-       do i=1,nm
-          do j=1,max_try 
-             rannum1 = random_yj(0)
-             rannum2 = random_yj(0) 
-             radcor_val = xlow +(xupp-xlow)*rannum1 
-             theta_val = (rannum2-0.5_p_)*twopi 
-             pos1 = abs_jacobian_func(theta_val, radcor_val)*gkn_func(radcor_val, ns)
-             pos2 = random_yj(0)
-             pos2=pos2*tmax
-             if(pos1<pos2) then
-                cycle
-             else
-                xgc(i) = radcor_val
-                zgc(i) = theta_val
-                exit
-             endif
-          enddo
-          if(j.eq.max_try+1) stop "***stop**, rejection method falied"
-       enddo
     case default
        stop 'please specify a loading scheme for the spatial distribution of gk markers'
     end select
@@ -134,7 +115,7 @@ contains
 
     case(2) !maxwellian in veloicty using spherical coordinates
        probability_max = probability_sphere(vt, ns)
-       vmax= 10.2_p_*vt/vn_gk(ns) !I found the range is important in enusuring the code does not blowup
+       vmax = 10.2_p_*vt/vn_gk(ns) ! I found the range is important in enusuring the code does not blowup
        do i =1, nm !set velocity magnitude
           do j = 1, max_try !rejection method
              rannum1 = random_yj(0) 
@@ -223,34 +204,51 @@ contains
 
     !if(myid.eq.0) call calculate_possibility_density(vx,nm,100,vmin,vmax)
 
-    do i=1,nm !computing parallel velocity and magnetic moment
-       bxval=br_mc_func(zgc(i),xgc(i))*cos(phiptcl(i)) +bphi_mc_func(zgc(i),xgc(i))*(-sin(phiptcl(i))) !x components in a constant Cartesian coor. system
-       byval=br_mc_func(zgc(i),xgc(i))*sin(phiptcl(i)) +bphi_mc_func(zgc(i),xgc(i))*cos(phiptcl(i)) !y components in a constant Cartesian coor. system
+    do i = 1, nm ! Computing parallel velocity and magnetic moment
+       bxval=br_mc_func(zgc(i),xgc(i))*cos(phiptcl(i)) +bphi_mc_func(zgc(i),xgc(i))*(-sin(phiptcl(i))) !x components in constant Cartesian coor. system
+       byval=br_mc_func(zgc(i),xgc(i))*sin(phiptcl(i)) +bphi_mc_func(zgc(i),xgc(i))*cos(phiptcl(i)) !y components in constant Cartesian coor. system
        bzval=bz_mc_func(zgc(i),xgc(i)) !z components in a constant Cartesian coor. system
        bval = sqrt(bxval**2+byval**2+bzval**2) 
        vpar_gk(i) = (vx(i)*bxval+vy(i)*byval+vz(i)*bzval)/bval ! dot product
        mu_gk(i) = (v_gk(i)**2-vpar_gk(i)**2)/(two*bval) !normalized magnetic moment
+       upar_gk(i) = vpar_gk(i)
     enddo
 
     do i = 1, nm
        call magnetic_coordinates_to_cylindrical_coordinates(zgc(i), xgc(i), rptcl(i), zptcl(i))
     enddo
 
+    vx = vx*vn_gk(ns) ! To SI units, I forgot this in the past, a bug found by Codex.
+    vy = vy*vn_gk(ns)
+    vz = vz*vn_gk(ns)
+
     do i = 1, nm
        brval = br_mc_func(zgc(i), xgc(i))
        bzval = bz_mc_func(zgc(i), xgc(i))
        bphival = bphi_mc_func(zgc(i), xgc(i))
-       angle = atan2(vy(i),vx(i))
-       vr = vx(i)*cos(angle)+ vy(i)*sin(angle)
-       vphi = -vx(i)*sin(angle)+vy(i)*cos(angle)
-       call particle_to_guiding_center_location(ns, rptcl(i), phiptcl(i), zptcl(i), vr,vphi,vz(i),brval,bphival,bzval, &
-            & rg_e(i),phig_e(i), zg_e(i))
+       ! The commented out part is wrong, I used Codex (with model GPT-6.2-Astra-high) in finding this bug
+!!$       angle = atan2(vy(i),vx(i))
+!!$       vr = vx(i)*cos(angle) + vy(i)*sin(angle)
+!!$       vphi = -vx(i)*sin(angle) + vy(i)*cos(angle)
+       ! The correct version:
+       angle = phiptcl(i)
+       vr = vx(i)*cos(angle) + vy(i)*sin(angle)
+       vphi = -vx(i)*sin(angle) + vy(i)*cos(angle)
 
-       xgc(i) = pfn_func(rg_e(i), zg_e(i)) !calculate the radial coordinate
-       call interpolate_from_cylindrical_to_magnetic_coordinates(rg_e(i), zg_e(i), zgc(i), tor_shift0)
-       ygc(i) = phig_e(i) - tor_shift0
+       call particle_to_guiding_center_location(ns, rptcl(i), phiptcl(i), zptcl(i), vr, vphi, vz(i), brval, bphival, bzval, &
+            & r_gc(i), phi_gc(i), zcly_gc(i))
+
+       xgc(i) = pfn_func(r_gc(i), zcly_gc(i)) !calculate the radial coordinate
+       lost(i) = xgc(i)>xupp .or. xgc(i)<xlow
+       if ( .not. lost(i)) then
+          call interpolate_from_cylindrical_to_magnetic_coordinates(r_gc(i), zcly_gc(i), zgc(i), tor_shift0)
+          ygc(i) = phi_gc(i) - tor_shift0
+       else
+          zgc(i) = -pi + random_yj(0)*twopi ! trash values
+          ygc(i) = 0 ! trash values
+          xgc(i) = xupp ! trash values
+       endif
     enddo
-
 
     !if(myid.eq.0) call calculate_possibility_density(vpar_gk,nm,100,minval(vpar_gk),maxval(vpar_gk))
     !if(myid.eq.0) call calculate_possibility_density(mu_gk,nm,100,minval(mu_gk),maxval(mu_gk))
@@ -281,30 +279,28 @@ contains
 
     do i = 1, nm !set initial perturbation
        w0 = ps_vol_gk(i) * f0(xgc(i), v_gk(i), ns) / w_unit
-       gaussian_envelope = exp(-((xgc(i)-xgrid(nrad/2))/((xgrid(1)-xgrid(nrad))/4))**2)
-       w_gk(i) = w0*(random_yj(0)-0.5)*1d-4*gaussian_envelope
+       !gaussian_envelope = exp(-((xgc(i)-xgrid(nrad/2))/((xgrid(1)-xgrid(nrad))/4))**2)
+       w_gk(i) = w0*(random_yj(0)-0.5)*1d-4 !*gaussian_envelope
     enddo
-    call shift_toroidal(ygc(:), toroidal_range)
+    call shift_toroidal(ygc(1:nm), toroidal_range)
 
 !!$  !assign the loaded particles to the corresponding processors, using the subroutines provided in pputil_yj.f90
     np_old = nm
     call init_pmove(zgc(:), np_old, twopi, ierr)
+    if (ierr.ne.0) call ppexit
     call pmove(zgc(:),np_old,np_new,ierr)
     if (ierr.ne.0) call ppexit
     call pmove(xgc(:),np_old,np_new,ierr)
-    if (ierr.ne.0) call ppexit
     call pmove(ygc(:),np_old,np_new,ierr)
-    if (ierr.ne.0) call ppexit
-    call pmove(vpar_gk(:),np_old,np_new,ierr)
-    if (ierr.ne.0) call ppexit
+    call pmove(w_gk(:), np_old, np_new, ierr)
+    call pmove(vpar_gk(:), np_old, np_new, ierr)
+    call pmove(upar_gk(:), np_old, np_new, ierr)
     call pmove(mu_gk(:),np_old,np_new,ierr)
-    if (ierr.ne.0) call ppexit
     call pmove(v_gk(:),np_old,np_new,ierr)
-    if (ierr.ne.0) call ppexit
     call pmove(ps_vol_gk(:), np_old, np_new, ierr)
-    if (ierr.ne.0) call ppexit
-
+    call pmove2(lost(:), np_old, np_new, ierr)
     nm = np_new
+
 
 !!$   block
 !!$  integer :: file_unit    
@@ -312,7 +308,7 @@ contains
 !!$  write(filename,'(a1,i4.4)') 'e',myid
 !!$  open(newunit=file_unit, file=filename//'.txt')
 !!$  do i=1,nm
-!!$     write(file_unit,*)  xgc(i) ,zgc(i) ,rg_e(i),zg_e(i),i
+!!$     write(file_unit,*)  xgc(i) ,zgc(i) ,r_gc(i),zcly_gc(i),i
 !!$  enddo
 !!$  close(file_unit)
 !!$   end block
@@ -365,11 +361,11 @@ contains
     v = sqrt(vr**2+vz**2+vphi**2)
     bval = sqrt(brval**2+bphival**2+bzval**2)
 
-    rg=sqrt((r+mass_gk(ns)/(bval**2*charge_gk(ns))*(vphi*bzval-vz*bphival))**2+&
+    rg = sqrt((r+mass_gk(ns)/(bval**2*charge_gk(ns))*(vphi*bzval-vz*bphival))**2+&
          &(mass_gk(ns)/(bval**2*charge_gk(ns))*(vz*brval-vr*bzval))**2)
-    phig=phi+asin(mass_gk(ns)/(bval**2*charge_gk(ns))*(-vr*bzval+vz*brval)/rg)
-    !zg=z+mass_gk(ns)/(bval**2*charge_gk(ns))*(-vr*bphival-vphi*brval) !wrong, pointed out by Yingfeng Xu
-    zg=z+mass_gk(ns)/(bval**2*charge_gk(ns))*(vr*bphival-vphi*brval) !corrected.
+    phig = phi+asin(mass_gk(ns)/(bval**2*charge_gk(ns))*(-vr*bzval+vz*brval)/rg)
+    !zg=z+mass_gk(ns)/(bval**2*charge_gk(ns))*(-vr*bphival-vphi*brval) !wrong, a bug found by Yingfeng Xu
+    zg = z + mass_gk(ns)/(bval**2*charge_gk(ns))*(vr*bphival-vphi*brval) !corrected.
   end subroutine particle_to_guiding_center_location
 
 end module load_gk_mod

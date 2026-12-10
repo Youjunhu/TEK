@@ -7,7 +7,7 @@ subroutine read_and_process_equilibrium()
   integer :: i, u
 
   call read_gfile()
-  
+
   allocate(psi_x(nx,nz))
   allocate(psi_z(nx,nz))
   allocate(psi_xx(nx,nz))
@@ -38,7 +38,7 @@ subroutine read_and_process_equilibrium()
      enddo
      close(u)
   endif
-  
+
 end subroutine read_and_process_equilibrium
 
 
@@ -178,7 +178,7 @@ subroutine read_gfile()
   allocate(fprime(nx))
   fprime=ffprime/fpsi
 
-  call arrange_lcfs(x_lcfs, z_lcfs, np_lcfs, r_axis, z_axis) !change starting point and direction (counter-clockwise)
+  call arrange_lcfs(x_lcfs, z_lcfs, np_lcfs, r_axis, z_axis) ! Change starting point and direction (counter-clockwise)
 
   if(myid==0) then
      open(newunit=u,file='lcfs2.txt')
@@ -347,7 +347,7 @@ subroutine calculate_tfn(npsi,psi_1d,qpsi,tfn_npsi)
   real(p_),intent(in):: psi_1d(npsi),qpsi(npsi)
   real(p_),intent(out):: tfn_npsi(npsi)
   real(p_):: dpsi,tf_npsi(npsi),total_tf
-  integer:: j
+  integer:: j, u
 
   dpsi=(psi_1d(npsi)-psi_1d(1))/(npsi-1)
   tf_npsi(1)=0._p_
@@ -355,12 +355,12 @@ subroutine calculate_tfn(npsi,psi_1d,qpsi,tfn_npsi)
      tf_npsi(j)=tf_npsi(j-1)+(qpsi(j)+qpsi(j-1))/two*twopi*dpsi  !using the formula dtf=q*dpf=q*d(pf_gs)*twopi
   enddo
 
-  if(myid.eq.0) then
-     open(213,file='pf_tf.txt')
+  if(myid==0) then
+     open(newunit=u,file='pf_tf.txt')
      do j=1,npsi
-        write(213,*) psi_1d(j),tf_npsi(j)
+        write(u,*) psi_1d(j),tf_npsi(j)
      enddo
-     close(213)
+     close(u)
   endif
   total_tf=tf_npsi(npsi)
   tfn_npsi= tf_npsi/total_tf !normalized toroidal magnetic flux
@@ -737,7 +737,7 @@ contains
     use constants,only: p_
     implicit none
     real(p_), intent(in):: pfn
-    z=pfn
+    z = pfn
   end function radcor_as_func_of_pfn
 
   pure real(p_) function tfn_func_pfn(pfn0) result(z)

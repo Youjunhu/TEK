@@ -21,8 +21,8 @@ program main
        & v_i_mid,vpar_i_mid,vx_i_mid,vy_i_mid, &
        & w_i,w_i_star,w_i_mid, initialize_fk, tn_fk, vn_fk, omegan_fk
   use gk_module, only: nsm, nmmax, nm_gk, mass_gk, charge_gk, tgk0, ngk0, &
-       & dtao_gk, vn_gk, w_unit, xgc, zgc, ygc, vpar_gk, w_gk, w_gk_mid, &
-       & xgc_mid, zgc_mid, ygc_mid, vpar_gk_mid, mu_gk, v_gk, ps_vol_gk, lost_gc, &
+       & dtao_gk, vn_gk, w_unit, xgc, zgc, ygc, vpar_gk, upar_gk, w_gk, w_gk_mid, &
+       & xgc_mid, zgc_mid, ygc_mid, vpar_gk_mid, upar_gk_mid, mu_gk, v_gk, ps_vol_gk, lost_gc, &
        & x_ring, y_ring, z_ring, initialize_gk, sort_gk_markers
   use load_gk_mod, only: load_gk
   use gyro_ring_mod, only: set_gyro_phase, gyro_ring
@@ -56,13 +56,14 @@ program main
   use mpi
   implicit none
 
-  integer :: ierr, id_writing_evolution, k, kt, ns
+  integer :: ierr, id_writing_evolution, k, kt, ns, nm
   integer :: file_unit1, file_unit2, file_unit3, file_unit4, file_unit5
   real(p_) :: omega_i_axis, rho_i, k_binormal1, k_binormal2, beta_ni
   real(p_) :: minor_r_min, minor_r_max, minor_r_width, va0
   real(p_) :: t1, t2, tarray(2) !store the cpu clock time
-  real(p_), allocatable :: xdrift0(:), ydrift0(:), zdrift0(:), zdrift00(:), mirror_force(:)
+  real(p_), allocatable :: xdrift0(:), ydrift0(:), zdrift0(:), zdrift00(:), mirror_force(:), upar_dot(:)
   real(p_), allocatable :: xdrift1(:), ydrift1(:), zdrift1(:)
+  real(p_), allocatable :: w_new(:), xgc_new(:), zgc_new(:), ygc_new(:), vpar_new(:), upar_new(:)
   real(p_), allocatable :: phix_ga(:), phiy_ga(:), phiz_ga(:), ax_ga(:), ay_ga(:), az_ga(:)
   real(p_), allocatable :: ahx_ga(:), ahy_ga(:), ahz_ga(:), ah_ga(:) !gyro-averaged perturbations
   real(p_), dimension(:,:), allocatable :: density_left, density_right !gk density
@@ -101,9 +102,11 @@ program main
   CALL MPI_COMM_SPLIT(MPI_COMM_WORLD, GCLR, TCLR, GRID_COMM, ierr)
   CALL MPI_COMM_SPLIT(MPI_COMM_WORLD, TCLR, GCLR, TUBE_COMM, ierr)
 
-  !Domain decomposition.
+  dtheta = twopi/(mpol-1) !poloidal grid spacing for equilibrium grids  
   dtheta2 = twopi/mpar !the poloidal angle spacing of grids for perturbations
-  !A mpi process is responsible for the poloidal range [theta_start : theta_start+dtheta2]
+  !multi_eq_cells = NINT(dtheta2/dtheta)
+  multi_eq_cells = (mpol-1)/mpar
+  ! Domain decomposition. A mpi process is responsible for the poloidal range [theta_start : theta_start+dtheta2]
   theta_start = -pi + GCLR*dtheta2 
   my_right = GCLR+1
   my_right2 = GCLR+2
@@ -120,8 +123,6 @@ program main
   call read_and_process_equilibrium() !in cylindrical coordinates
   call construct_magnetic_coordinates()
 
-  !dtheta is the poloidal angle spacing of the equilibrium grids,
-  multi_eq_cells = NINT(dtheta2/dtheta)
   !equilibrium poloidal index of the present MPI processes
   ipol_eq = 1 + nint((theta_start-zgrid(1))/dtheta)
   if(myid==0) write(*,*) 'multi_eq_cells=', multi_eq_cells
@@ -150,7 +151,7 @@ program main
   vthermal(:) = sqrt(2*tgk0(:)*kev/mass_gk(:))
   if(myid==0) write(*,'(A30, 10ES16.4)') 'velocity unit (m/s) =', vu
   if(myid==0) write(*,'(A30, 10ES16.4)') 'vu/vthermal=', vu/vthermal
-    if(myid==0) write(*,'(A30, 10ES16.4)') 'Temperature unit (keV)', Tu
+  if(myid==0) write(*,'(A30, 10ES16.4)') 'Temperature unit (keV)', Tu
   if(myid==0) write(*,*) 'mtor, nrad, mpar =', mtor, nrad, mpar
 
   call allocate_field_matrix(mtor, nrad)
@@ -160,8 +161,8 @@ program main
      apara = 0; ax = 0; ay = 0; az = 0
      apara_s = 0; apara_h = 0; ahx = 0; ahy = 0; ahz = 0
      do ns = 1, nsm
-        call load_gk(ns, nm_gk(ns), xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), &
-             & mu_gk(:,ns), v_gk(:,ns), ps_vol_gk(:,ns), w_gk(:,ns))
+        call load_gk(ns, nm_gk(ns), xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), upar_gk(:,ns), &
+             & mu_gk(:,ns), v_gk(:,ns), ps_vol_gk(:,ns), w_gk(:,ns), lost_gc(:,ns))
      enddo
   else if(kstart > 0) then
      call read_data_for_restarting(kstart)
@@ -183,7 +184,7 @@ program main
 
   omega_i_axis = abs(baxis)*charge_gk(1)/mass_gk(1)
   rho_i = sqrt(tgk0(1)*kev/mass_gk(1))/omega_i_axis
-  dtao_fk = dt_omega_i_axis/omega_i_axis/tn_fk !time step in unit of tn_fk
+  if(fk_switch==1) dtao_fk = dt_omega_i_axis/omega_i_axis/tn_fk
   dt_second = dt_omega_i_axis/omega_i_axis
   if(myid==0) write(*,*) 'dt (seconds)=', dt_second
   if(myid==0) write(*,'(A40, 10ES16.4)') 'Gyro-frequency (MHz): ', abs(baxis)*charge_gk/mass_gk/10**6
@@ -259,13 +260,13 @@ program main
   allocate(xdrift0(nmmax), ydrift0(nmmax), zdrift0(nmmax))
   allocate(xdrift1(nmmax), ydrift1(nmmax), zdrift1(nmmax))
   allocate(zdrift00(nmmax))
-  allocate(mirror_force(nmmax))
+  allocate(mirror_force(nmmax), upar_dot(nmmax))
+  allocate(w_new(nmmax), xgc_new(nmmax), zgc_new(nmmax), ygc_new(nmmax), vpar_new(nmmax), upar_new(nmmax))
 
   allocate(density_left(mtor,nrad), density_right(mtor,nrad)) 
   allocate(jpar_left(mtor,nrad), jpar_right(mtor,nrad))
 
   do ns = 1, nsm
-     lost_gc(:,ns) = xgc(:,ns)>xupp .or. xgc(:,ns)<xlow
      call gyro_ring(ns, lost_gc(:,ns), xgc(:,ns), ygc(:,ns), zgc(:,ns), &
           & mu_gk(:,ns), x_ring(:,:,ns), y_ring(:,:,ns), z_ring(:,:,ns)) 
   enddo
@@ -285,11 +286,12 @@ program main
      density_left = zero;  density_right = zero !before the deposition, set the array to zero
      jpar_left = zero; jpar_right = zero
      do ns = 1, nsm ! loop over gk species
+        nm = nm_gk(ns)
         call gyro_average(ns, lost_gc(:,ns), x_ring(:,:,ns), y_ring(:,:,ns), z_ring(:,:,ns), &
              & phix_ga, phiy_ga, phiz_ga, ax_ga, ay_ga, az_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga)
         call compute_drift(ns, lost_gc(:,ns), xgc(:,ns), zgc(:,ns), mu_gk(:,ns), vpar_gk(:,ns), &
-             & phix_ga, phiy_ga, phiz_ga, ax_ga, ay_ga, az_ga, &
-             & xdrift0, zdrift0, ydrift0, mirror_force, zdrift00, xdrift1, zdrift1, ydrift1)
+             & phix_ga, phiy_ga, phiz_ga, ax_ga, ay_ga, az_ga, ahx_ga, ahy_ga, ahz_ga, &
+             & xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, zdrift00, xdrift1, zdrift1, ydrift1)
         if(mod(kt-1, 100)==0)  call compute_particle_and_heat_flux((kt-1)*dt_second, ns, lost_gc(:, ns), &
              & mu_gk(:,ns), vpar_gk(:,ns), w_gk(:,ns), xgc(:,ns), zgc(:,ns), xdrift1(:), xdrift0(:))
         if(mod(kt-1, 100)==0) call compute_entropy((kt-1)*dt_second, ns, lost_gc(:, ns), w_gk(:,ns), xgc(:,ns), v_gk(:,ns))
@@ -297,11 +299,11 @@ program main
              & vpar_gk(:,ns), v_gk(:,ns), xdrift0, ydrift0, zdrift0, zdrift00, &
              & mirror_force, xdrift1, ydrift1, zdrift1, &
              & phix_ga, phiy_ga, phiz_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga, w_gk(:,ns), w_gk_mid(:,ns))
-        call push_gc(ns, lost_gc(:,ns), one_half*dtao_gk(ns), xdrift0, zdrift0, ydrift0, mirror_force, &
-             & xdrift1, zdrift1, ydrift1, xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), &
-             & w_gk_mid(:,ns), xgc_mid(:,ns), zgc_mid(:,ns), ygc_mid(:,ns), vpar_gk_mid(:,ns))
+        call push_gc(ns, lost_gc(:,ns), one_half*dtao_gk(ns), xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, ah_ga, &
+             & xdrift1, zdrift1, ydrift1, xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), upar_gk(:,ns), &
+             & w_gk_mid(:,ns), xgc_mid(:,ns), zgc_mid(:,ns), ygc_mid(:,ns), vpar_gk_mid(:,ns), upar_gk_mid(:,ns))
 
-        lost_gc(:,ns) = lost_gc(:,ns) .or. xgc_mid(:,ns)>xupp .or. xgc_mid(:,ns)<xlow
+        lost_gc(1:nm,ns) = lost_gc(1:nm,ns) .or. xgc_mid(1:nm,ns)>xupp .or. xgc_mid(1:nm,ns)<xlow
         call sort_gk_markers(ns, zgc_mid(:,ns), step=1)
 
         call gyro_ring(ns, lost_gc(:,ns), xgc_mid(:,ns), ygc_mid(:,ns),  zgc_mid(:,ns), &
@@ -325,21 +327,28 @@ program main
      density_left = zero; density_right = zero
      jpar_left = zero; jpar_right = zero
      do ns = 1, nsm
+        nm = nm_gk(ns)
         call gyro_average(ns, lost_gc(:,ns), x_ring(:,:,ns), y_ring(:,:,ns), z_ring(:,:,ns), &
              & phix_ga, phiy_ga, phiz_ga, ax_ga, ay_ga, az_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga)
         call compute_drift(ns, lost_gc(:,ns), xgc_mid(:,ns), zgc_mid(:,ns), mu_gk(:,ns), vpar_gk_mid(:,ns), &
-             &  phix_ga, phiy_ga, phiz_ga, ax_ga, ay_ga, az_ga, &
-             & xdrift0, zdrift0, ydrift0, mirror_force, zdrift00, xdrift1, zdrift1, ydrift1)
+             &  phix_ga, phiy_ga, phiz_ga, ax_ga, ay_ga, az_ga, ahx_ga, ahy_ga, ahz_ga, &
+             & xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, zdrift00, xdrift1, zdrift1, ydrift1)
 
         call push_gk_weight(ns, lost_gc(:,ns), dtao_gk(ns),  xgc_mid(:,ns), &
              & vpar_gk_mid(:,ns), v_gk(:,ns), xdrift0, ydrift0, zdrift0, zdrift00, &
              & mirror_force, xdrift1, ydrift1, zdrift1, &
-             & phix_ga, phiy_ga, phiz_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga, w_gk(:,ns), w_gk(:,ns))
-        call push_gc(ns, lost_gc(:,ns), dtao_gk(ns), xdrift0, zdrift0, ydrift0, mirror_force, &
-             & xdrift1, zdrift1, ydrift1, xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), &
-             & w_gk(:,ns), xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns))
+             & phix_ga, phiy_ga, phiz_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga, w_gk(:,ns), w_new(:))
+        w_gk(1:nm, ns) = w_new(1:nm) ! update
+        call push_gc(ns, lost_gc(:,ns), dtao_gk(ns), xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, ah_ga, &
+             & xdrift1, zdrift1, ydrift1, xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), upar_gk(:,ns), &
+             & w_gk(:,ns), xgc_new(:), zgc_new(:), ygc_new(:), vpar_new(:), upar_new(:))
+        xgc(1:nm, ns) = xgc_new(1:nm) ! Update
+        zgc(1:nm, ns) = zgc_new(1:nm) ! Update
+        ygc(1:nm, ns) = ygc_new(1:nm) ! Update
+        vpar_gk(1:nm, ns) = vpar_new(1:nm) ! Update
+        upar_gk(1:nm, ns) = upar_new(1:nm)! Update
 
-        lost_gc(:,ns) = lost_gc(:,ns) .or. xgc(:,ns)>xupp .or. xgc(:,ns)<xlow 
+        lost_gc(1:nm,ns) = lost_gc(1:nm,ns) .or. xgc(1:nm,ns)>xupp .or. xgc(1:nm,ns)<xlow 
         call sort_gk_markers(ns, zgc(:,ns), step=2)
 
         call gyro_ring(ns, lost_gc(:,ns), xgc(:,ns), ygc(:,ns), zgc(:,ns), &
@@ -354,17 +363,19 @@ program main
      if(adiabatic_electrons .eqv. .false.) then
         call apara_s_evolution(apara_s_old(:,:,1), apara_s(:,:,1), phiz, dtao_main)
         call solve_ampere(2, jpar_left, jpar_right, apara_s, apara_h, apara, ax, ay, az, ahx, ahy, ahz, apara_dft)
-        call apara_resplit_and_weight_pullback(w_gk, apara_s, apara_h, ahx, ahy, ahz) !at the end of each time-step
+        call apara_resplit_and_weight_pullback(w_gk, lost_gc, apara, apara_s, apara_h, ahx, ahy, ahz) !at the end of each time-step
      endif
-
+     !--------end of the second step of the 2nd RK---------
 
      ! Particle pusher and field solver finish one full time step. The following are diagnosis:
      if(myid == id_writing_evolution .and. mod(kt-1, 10)==0) then
         !call mode_evolution(kt*dt_second, potential(:,:,1)-antenna(:,:,1), mtor, nrad, file_unit1)
         call mode_evolution(kt*dt_second, potential(:,:,1), mtor, nrad, file_unit1)
-        call mode_evolution(kt*dt_second, apara(:,:,1),     mtor, nrad, file_unit2)
         call nharmonic_evolution(kt*dt_second, phi_dft, file_unit3)
-        call nharmonic_evolution(kt*dt_second, apara_dft, file_unit4) 
+        if(adiabatic_electrons .eqv. .false.) then
+           call mode_evolution(kt*dt_second, apara(:,:,1),     mtor, nrad, file_unit2)
+           call nharmonic_evolution(kt*dt_second, apara_dft, file_unit4)
+        endif
      endif
 
      if(myid==0 .and. mod(kt-1, 100)==0) call bperp_perturbation(kt*dt_second, file_unit5) 

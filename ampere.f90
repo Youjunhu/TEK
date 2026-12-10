@@ -88,8 +88,7 @@ contains
     integer, intent(in) :: isolve
     real(p_), intent(in) :: jpar_left(:,:), jpar_right(:,:)
     real(p_), intent(in) :: apara_s(:,:,:)
-    real(p_), intent(out), dimension(:,:,:) :: apara_h
-    real(p_), intent(out), dimension(:,:,:) :: apara, ax, ay, az, ahx, ahy, ahz
+    real(p_), intent(out), dimension(:,:,:) :: apara_h, apara, ax, ay, az, ahx, ahy, ahz
     complex(p_), intent(out) :: apara_dft(0:m-1, n-2)
     real(p_) :: jpar(m,n), lap_As(m,n)
     real(p_) :: rhs(m, n-2) !, residual(m, n-2)
@@ -124,11 +123,11 @@ contains
     enddo
     
     if(mfilter .eqv. .true.) then
-       do kn = 1, nh_max
+       do kn = max(1, nh_min), nh_max
           call mfilter_for_each_n(ah_dft(kn,:), n-2, kn)
        enddo
     endif
-    do kn = 1, nh_max ! negative toroidal mode number
+    do kn = max(1, nh_min), nh_max ! negative toroidal mode number
        ah_dft(m-kn,:) = conjg(ah_dft(kn,:)) 
     enddo
 
@@ -151,11 +150,11 @@ contains
     call oned_DFT_parallel_version(apara(:, 2:n-1, 1), apara_dft, m, n-2) !DFT along the first dimension
     
     if(mfilter .eqv. .true.) then
-       do kn = 1, nh_max
+       do kn = max(1, nh_min), nh_max
           call mfilter_for_each_n(apara_dft(kn,:), n-2, kn)
        enddo
     endif
-    do kn = 1, nh_max ! negative toroidal mode number
+    do kn = max(1, nh_min), nh_max ! negative toroidal mode number
        apara_dft(m-kn,:) = conjg(apara_dft(kn,:)) 
     enddo
 
@@ -200,17 +199,18 @@ contains
 
   end subroutine apara_s_evolution
 
-  subroutine apara_resplit_and_weight_pullback(w_gk, apara_s, apara_h, ahx, ahy, ahz)
+  subroutine apara_resplit_and_weight_pullback(w_gk, lost_gc, apara, apara_s, apara_h, ahx, ahy, ahz)
     use constants, only: p_, kev
     use gk_module, only:  nsm, vn_gk, mass_gk, v_gk, charge_gk, xgc, vpar_gk, nm_gk, &
          & zgc, x_ring, y_ring, z_ring, gk_flr, w_unit, ps_vol_gk
-    use magnetic_coordinates, only: xlow, xupp
     use normalizing, only: qu, tu, vu
     !use load_gk_mod, only: maxwellian
     use load_gk_mod, only: f0
     use gk_profile_funcs, only: gkt_func
     use gyro_average_mod, only: gyro_average0
     implicit none
+    logical, intent(in) :: lost_gc(:,:)
+    real(p_), intent(in) :: apara(:,:,:)
     real(p_), intent(inout) :: w_gk(:,:), apara_s(:,:,:), apara_h(:,:,:)
     real(p_), intent(out) :: ahx(:,:,:), ahy(:,:,:), ahz(:,:,:)
     real(p_) :: x, te, ah_av, v, E, factor
@@ -219,7 +219,7 @@ contains
     do ns = 1, nsm 
        do k = 1, nm_gk(ns)
           x = xgc(k,ns)
-          if ( (x > xupp) .or. (x < xlow)) cycle
+          if (lost_gc(k,ns)) cycle
           te = gkt_func(x,ns)
           v = v_gk(k,ns)
           !E = 0.5*mass_gk(ns)*(v*vn_gk(ns))**2/kev
@@ -232,7 +232,8 @@ contains
        enddo
     enddo
     !Apar resplit
-    apara_s = apara_s + apara_h !collect apara_h into apara_s
+    !apara_s = apara_s + apara_h !collect apara_h into apara_s, wrong because this does not take into account that apara can be filtered
+    apara_s = apara ! collect apara_h into apara_s
     apara_h = 0
     ahx = 0
     ahy = 0

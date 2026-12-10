@@ -17,10 +17,11 @@ module gk_module
   integer, parameter ::  gyro_npt = 4 !number of points on a gyro-ring
   real(p_) :: w_unit
   real(p_), allocatable :: xgc(:,:), zgc(:,:), ygc(:,:) !magnetic coordinates of guiding centers
-  real(p_), allocatable :: vpar_gk(:,:), w_gk(:,:) !weight of gk markers
+  real(p_), allocatable :: vpar_gk(:,:), upar_gk(:,:)
+  real(p_), allocatable :: w_gk(:,:) !weight of gk markers
 
   real(p_), allocatable :: xgc_mid(:,:), zgc_mid(:,:), ygc_mid(:,:)
-  real(p_), allocatable :: vpar_gk_mid(:,:), w_gk_mid(:,:) !vlaues at half-time-step
+  real(p_), allocatable :: vpar_gk_mid(:,:), upar_gk_mid(:,:), w_gk_mid(:,:) !vlaues at half-time-step
   
   real(p_), allocatable :: mu_gk(:,:), v_gk(:,:)
   real(p_), allocatable :: ps_vol_gk(:,:)
@@ -64,6 +65,7 @@ contains
     read(u,gk_nmlt)
     close(u)
     if(myid==0)  write(*,gk_nmlt)
+    if (.not. any(gk_flr)) stop "Error: no FRL species. Gyrokinetic simulations require at least one species with FLR effect"
     charge_gk = charge_gk*elementary_charge
     charge_sign_gk(:) = sign(1._p_, charge_gk(:))
     vn_gk(:) = ln/(twopi/(bn*abs(charge_gk(:))/mass_gk(:)))
@@ -83,6 +85,7 @@ contains
 
     allocate(v_gk(nmmax, nsm))
     allocate(vpar_gk(nmmax, nsm))
+    allocate(upar_gk(nmmax, nsm))
     allocate(mu_gk(nmmax, nsm))
     allocate(w_gk(nmmax, nsm)) 
     allocate(w_gk_mid(nmmax, nsm)) 
@@ -92,6 +95,7 @@ contains
     allocate(zgc_mid(nmmax,nsm))
     allocate(ygc_mid(nmmax,nsm))
     allocate(vpar_gk_mid(nmmax,nsm))
+    allocate(upar_gk_mid(nmmax,nsm))
     allocate(x_ring(gyro_npt, nmmax, nsm))
     allocate(y_ring(gyro_npt, nmmax, nsm))
     allocate(z_ring(gyro_npt, nmmax, nsm))
@@ -100,8 +104,6 @@ contains
 
     call initialize_gk_radial_profiles(nsm, density_file, density_unit, density_radcor, &
          &   temperature_file, temperature_unit, temperature_radcor)
-
-
 
     do i = 1, nsm
        pfn0 =  0.0
@@ -165,6 +167,8 @@ contains
     if (ierr.ne.0) call ppexit
     call pmove(vpar_gk(:,ns), np_old, np_new, ierr)
     if (ierr.ne.0) call ppexit
+    call pmove(upar_gk(:,ns), np_old, np_new, ierr)
+    if (ierr.ne.0) call ppexit
     call pmove(mu_gk(:,ns), np_old, np_new, ierr)
     if (ierr.ne.0) call ppexit
     call pmove(v_gk(:,ns), np_old, np_new, ierr)
@@ -184,6 +188,8 @@ contains
        call pmove(ygc_mid(:,ns), np_old, np_new, ierr)
        if (ierr.ne.0) call ppexit
        call pmove(vpar_gk_mid(:,ns), np_old, np_new, ierr)
+       if (ierr.ne.0) call ppexit
+       call pmove(upar_gk_mid(:,ns), np_old, np_new, ierr)
        if (ierr.ne.0) call ppexit
        call pmove(w_gk_mid(:,ns), np_old, np_new, ierr)
        if (ierr.ne.0) call ppexit

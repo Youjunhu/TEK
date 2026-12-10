@@ -27,7 +27,10 @@ contains
     !    if(ns==3) goto 1000
     nm = nm_gk(ns)
     do k = 1, nm  !for Maxwellian distribution
-       if (lost(k) .eqv. .true.) cycle
+       if (lost(k)) then
+          w_new(k) = w(k)
+          cycle
+       endif
        x = radcor(k)
        !E = 0.5*mass_gk(ns)*(v(k)*vn_gk(ns))**2/kev
        t0 = gkt_func(x, ns)

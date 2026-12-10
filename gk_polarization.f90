@@ -6,7 +6,7 @@ module gk_polarization
 !!$  complex(p_),dimension(:,:,:),allocatable::  ut, v
 !!$  real(p_),parameter:: singular_value_threshold=6d-4 !singular value s smaller than this will be revmoved, (1/s be replace by zero in the inverse of sigma matrix)
 contains
-  subroutine prepare_polarization_matrix(ns, mmm) 
+  subroutine prepare_polarization_matrix(ns, mmm) ! spectrum method
     use constants, only: p_, zero,one,two,pi,twopi,kev,epsilon0, ii
     use control_parameters, only: space_charge_switch, nh_max
     use normalizing, only : tu,qu, nu
@@ -61,8 +61,8 @@ contains
                 call srcbes(b2, gamma2, trash)
                 part1 =  exp(ii*x*kx1)*(one-gamma1)
                 part2 = -exp(ii*x*kx2)*(one-gamma2)
-                space_charge1 =  exp(ii*x*kx1)*kper1_sq*debye_length_sq
-                space_charge2 = -exp(ii*x*kx2)*kper2_sq*debye_length_sq
+                !space_charge1 =  exp(ii*x*kx1)*kper1_sq*debye_length_sq
+                !space_charge2 = -exp(ii*x*kx2)*kper2_sq*debye_length_sq
                 !write(*,*) kper1_sq*debye_length_sq,kper2_sq*debye_length_sq
                 !----use Pade approximation: gamma=I0(b)e^(-b)=1/(1+b). The results agree with the above more accurate treatment
 !!$                part1= exp(ii*x*kx1)*(one-one/(one+b1)) 
@@ -73,8 +73,9 @@ contains
 !!$                part1= exp( ii*m*pi*x/lx)*(one-bessi0(b1)*exp(-b1)) 
 !!$                part2=-exp(-ii*m*pi*x/lx)*(one-bessi0(b2)*exp(-b2))
                 !------
-                sum = sum + sin(jp*m*pi/nx)*(coefficient*(part1+part2) &
-                     & + space_charge_switch*(space_charge1+space_charge2))
+!!$                sum = sum + sin(jp*m*pi/nx)*(coefficient*(part1+part2) &
+!!$                     & + space_charge_switch*(space_charge1+space_charge2))
+                sum = sum + sin(jp*m*pi/nx)*coefficient*(part1+part2)
              enddo
              mmm(j, jp, kn) = sum/(two*ii)*two/nx
           enddo
@@ -83,99 +84,10 @@ contains
 
   end subroutine prepare_polarization_matrix
 
-  subroutine prepare_polarization_matrix2(ns, mmm, nx) 
-    ! direct numerical computation of the poloial density matrix,
-    !refer to my note "nonlinear_gyrokinetic_equation.tm"
-    use constants, only: p_, zero,one,two,pi,twopi,kev,epsilon0, four, ii
-    use normalizing, only: bn,ln,tu,qu, nu
-    use gk_module, only: gk_flr, mass_gk, charge_gk
-    use magnetic_coordinates, only: nrad, mtor, toroidal_range, dradcor, zgrid, dtheta, &
-         & xgrid,  r_mc, z_mc, tor_shift_mc, &
-         & grad_psi, grad_alpha, grad_psi_dot_grad_alpha
-    use domain_decomposition, only: ipol_eq
-    use table_in_mc, only: bphi_mc
-    use magnetic_coordinates, only: grad_alpha_r, grad_alpha_z, grad_psi_r, grad_psi_z
-    use gk_profile_funcs, only : gkt_func, gkn_func
-    use func_in_mc, only: tor_shift_func
-    use control_parameters, only: nh_min, nh_max
-    use magnetic_field, only: pfn_func
-    use map_to_mc, only: interpolate_from_cylindrical_to_magnetic_coordinates1
-    integer, intent(in) :: ns, nx
-    complex(p_), intent(out) :: mmm(nx, nx, 0:nh_max)
-    integer ::  j, jeq, jp0, jp1, ivper, j1, j2, kn
-    real(p_) :: x, bphi
-    real(p_) :: dvper,vper_range, vper, omega, gyro_radius !omega, cycontron angular frequency
-    complex(p_) :: intg
-    real(p_) :: coefficient, local_contribution, vt, xlow, xupp
-    real(p_) :: R0, Z0, R, Z, dr, dz, dxdr, dxdz
-    real(p_) :: dydr, dydz, delta_y, tor_shift0, angle1, angle2, c0, c1, xring, theta_tmp
-    integer, parameter :: nvper = 100, n1 = 16, n2 = 32
-
-    mmm=(0._p_, 0._p_) !mmm matrix corresponds to -np/nu, where np is the poloarization number density
-    if(gk_flr(ns) .eqv. .false.) return
-
-    xlow = xgrid(2) 
-    xupp = xgrid(nrad-1)
-    vper_range = 3._p_ !in unit of local sqrt(T/m)
-    dvper = vper_range/(nvper-1) 
-
-    do j = 1, nx
-       jeq = j + 1
-       x = xgrid(jeq)
-       bphi = bphi_mc(ipol_eq, jeq)
-       omega = abs(bphi*charge_gk(ns))/mass_gk(ns)
-       coefficient = (charge_gk(ns)/qu)**2/(gkt_func(x,ns)/tu)*(gkn_func(x,ns)/nu)
-       R0 = r_mc(ipol_eq, jeq)
-       Z0 = z_mc(ipol_eq, jeq)
-       tor_shift0 = tor_shift_mc(ipol_eq, jeq)
-       dydr = grad_alpha_r(ipol_eq, jeq)
-       dydz = grad_alpha_z(ipol_eq, jeq)
-       dxdr = grad_psi_r(ipol_eq, jeq)
-       dxdz = grad_psi_z(ipol_eq, jeq)
-       vt = sqrt(gkt_func(x,ns)*kev/mass_gk(ns))
-       do ivper = 1, nvper
-          vper = 0 + dvper*(ivper-1)
-          gyro_radius = vper*vt/omega
-          do j1 = 1, n1
-             angle1 = 0. + twopi/(n1-1)*(j1-1)
-             do j2 = 1, n2
-                angle2 = 0.0 + twopi/(n2-1)*(j2-1)
-                dr = gyro_radius*cos(angle1) + gyro_radius*cos(angle2)
-                dz = gyro_radius*sin(angle1) + gyro_radius*sin(angle2)
-                xring = pfn_func(R0+dr, Z0+dz)
-                !xring = x + dxdr*dr + dxdz*dz
-                if((xring >= xupp) .or. (xring < xlow)) cycle !no contribution
-                jp0 = 1 + floor((xring-xlow)/dradcor)
-                jp1 = jp0 + 1
-                jeq = jp0 + 1 !eauilibrium xgrid index corresponding to jp0
-                c0 = (xring - xgrid(jeq))/dradcor 
-                c1 = one - c0
-                !call interpolate_from_cylindrical_to_magnetic_coordinates1(R, Z, theta_tmp) !wrong at theta cut
-                !delta_y = tor_shift0 - tor_shift_func(theta_tmp, xring) !wrong at theta cut
-                delta_y = dydr*dr + dydz*dz
-                do kn = nh_min, nh_max !toroidal harmonics
-                   intg = dvper*vper*exp(-vper**2/two)*exp(ii*kn*twopi/toroidal_range*delta_y)
-                   mmm(j, jp0, kn) = mmm(j, jp0, kn) + intg*c1
-                   mmm(j, jp1, kn) = mmm(j, jp1, kn) + intg*c0
-                enddo
-             enddo
-          enddo
-       enddo
-       mmm(j,:,:)= -coefficient*mmm(j,:,:)/(n1*n2)       
-    enddo
-
-    do j = 1, nx
-       jeq = j + 1
-       x = xgrid(jeq)
-       local_contribution = (gkn_func(x,ns)/nu)*(charge_gk(ns)/qu)**2/(gkt_func(x,ns)/tu)
-       mmm(j, j, :) = mmm(j, j, :) + local_contribution !the non-gyro-averaging contribution
-    enddo
-
-  end subroutine prepare_polarization_matrix2
-
-
+  
   subroutine prepare_polarization_matrix20(ns, mmm, nx) 
     ! direct numerical computation of the poloial density matrix using linear interpolation
+    !refer to my note "nonlinear_gyrokinetic_equation.tm"
     use constants, only: p_, zero, one, two, pi, twopi, kev, ii
     use normalizing, only: tu, qu, nu
     use gk_module, only: gk_flr, mass_gk, charge_gk
@@ -197,7 +109,7 @@ contains
     real(p_) :: xp(n2), yp(n2) ! particle location
     integer ::  i, j, jeq, jp0, jp1, kg, kp, kn
 
-    mmm = (0._p_, 0._p_) !mmm matrix corresponds to -(np/nu)*(q/qu), where np is the poloarization number density
+    mmm = (0._p_, 0._p_) ! matrix production mmm*phi corresponds to -(np/nu)*(q/qu), where np is the poloarization density
     if(gk_flr(ns) .eqv. .false.) return
 
     xlow = xgrid(2) 
@@ -223,15 +135,15 @@ contains
              do kp = 1, n2
                 jp0 = 1 + floor((xp(kp)-xlow)/dradcor)
                 jp1 = jp0 + 1
-                if(jp1 >= nx .or. jp0<=1) cycle !no contribution
-                jeq = jp0 + 1 !eauilibrium xgrid index corresponding to jp0
+                if(jp0 < 0 .or. jp1 > nx+1) cycle ! no contribution
+                jeq = jp0 + 1 ! equilibrium xgrid index corresponding to jp0
                 c0 = (xp(kp) - xgrid(jeq))/dradcor 
                 c1 = one - c0
                 delta_y = yp(kp) - y
-                do kn = nh_min, nh_max !toroidal harmonics
+                do kn = nh_min, nh_max ! toroidal harmonics
                    intg = dvper*vper*exp(-vper**2/two)*exp(ii*kn*nsegment*delta_y)
-                   mmm(j, jp0, kn) = mmm(j, jp0, kn) + intg*c1
-                   mmm(j, jp1, kn) = mmm(j, jp1, kn) + intg*c0
+                   if(jp0 .ne. 0)    mmm(j, jp0, kn) = mmm(j, jp0, kn) + intg*c1
+                   if(jp1 .ne. nx+1) mmm(j, jp1, kn) = mmm(j, jp1, kn) + intg*c0
                 enddo
              enddo
           enddo
@@ -243,94 +155,6 @@ contains
        mmm(j, j, :) = mmm(j, j, :) + coefficient(j) ! the non-gyro-averaging contribution
     enddo
   end subroutine prepare_polarization_matrix20
-
-
-  subroutine prepare_polarization_matrix3(ns, mmm) 
-    ! direct numerical computation of the poloial density matrix,
-    use constants, only: p_, zero,one,two,pi,twopi,kev,epsilon0, four, ii
-    use normalizing, only: bn,ln,tu,qu, nu
-    use gk_module, only: gk_flr, mass_gk, charge_gk
-    use magnetic_coordinates, only: nrad, mtor, toroidal_range, dradcor, zgrid, dtheta, &
-         & xgrid,  r_mc, z_mc, tor_shift_mc, &
-         & grad_psi, grad_alpha, grad_psi_dot_grad_alpha
-    use domain_decomposition, only: ipol_eq
-    use table_in_mc, only: bphi_mc
-    use magnetic_coordinates, only: xlow, xupp, grad_alpha_r, grad_alpha_z, grad_psi_r, grad_psi_z
-    use gk_profile_funcs, only : gkt_func, gkn_func
-    use func_in_mc, only: tor_shift_func
-    use control_parameters, only: nh_min, nh_max
-    use magnetic_field, only: pfn_func
-    use map_to_mc, only: interpolate_from_cylindrical_to_magnetic_coordinates1
-    integer, intent(in) :: ns
-    complex(p_), intent(out) :: mmm(:,: , 0:)
-    integer ::  j, jeq, m, ivper, j1, j2, kn, k, nx
-    real(p_) :: x, bphi
-    real(p_) :: dvper, vper_range, vper, omega, gyro_radius !omega, cycontron angular frequency
-    complex(p_) :: intg, sum
-    real(p_) :: coefficient, local_contribution, vt, lx, ly
-    real(p_) :: R0, Z0, R, Z, dr, dz, dxdr, dxdz
-    real(p_) :: dydr, dydz, delta_y, tor_shift0, angle1, angle2, xring
-    integer, parameter :: nvper = 50, n1 = 8, n2 = 8
-
-    mmm=(0._p_, 0._p_) !mmm matrix corresponds to -np/nu, where np is the poloarization number density
-    if(gk_flr(ns) .eqv. .false.) return
-
-    nx = nrad -1
-    lx = xupp - xlow
-    ly = toroidal_range
-    vper_range = 3._p_ !in unit of local sqrt(T/m)
-    dvper = vper_range/(nvper-1) 
-    do j = 1, nx-1
-       jeq = j + 1
-       x = xgrid(jeq)
-       bphi = bphi_mc(ipol_eq, jeq)
-       omega = abs(bphi*charge_gk(ns))/mass_gk(ns)
-       coefficient = (charge_gk(ns)/qu)**2/(gkt_func(x,ns)/tu)*(gkn_func(x,ns)/nu)
-       R0 = r_mc(ipol_eq, jeq)
-       Z0 = z_mc(ipol_eq, jeq)
-       tor_shift0 = tor_shift_mc(ipol_eq, jeq)
-       dydr = grad_alpha_r(ipol_eq, jeq)
-       dydz = grad_alpha_z(ipol_eq, jeq)
-       dxdr = grad_psi_r(ipol_eq, jeq)
-       dxdz = grad_psi_z(ipol_eq, jeq)
-       vt = sqrt(gkt_func(x,ns)*kev/mass_gk(ns))
-       do ivper = 1, nvper
-          vper = 0 + dvper*(ivper-1)
-          gyro_radius = vper*vt/omega
-          do j1 = 1, n1
-             angle1 = 0. + twopi/(n1-1)*(j1-1)
-             do j2 = 1, n2
-                angle2 = 0. + twopi/(n2-1)*(j2-1)
-                dr = gyro_radius*cos(angle1) + gyro_radius*cos(angle2)
-                dz = gyro_radius*sin(angle1) + gyro_radius*sin(angle2)
-                !xring = pfn_func(R0+dr, Z0+dz) - xlow
-                xring = x + dxdr*dr + dxdz*dz - xlow
-                if((xring > lx) .or. (xring < 0)) cycle !no contribution
-                delta_y = dydr*dr + dydz*dz
-                do kn = nh_min, nh_max !toroidal harmonics
-                   intg = dvper*vper*exp(-vper**2/two)*exp(ii*kn*twopi/ly*delta_y)
-                   do k = 1, nx-1
-                      sum = 0
-                      do m = 1, nx-1
-                         sum = sum + intg*2/nx*sin(k*m*pi/nx)*sin(m*pi/lx*xring)
-                      enddo
-                      mmm(j, k, kn) = mmm(j, k, kn) + sum
-                   enddo
-                enddo
-             enddo
-          enddo
-       enddo
-       mmm(j,:,:) = -coefficient*mmm(j,:,:)/(n1*n2)       
-    enddo
-
-    do j = 1, nx-1
-       jeq = j + 1
-       x = xgrid(jeq)
-       local_contribution = (gkn_func(x,ns)/nu)*(charge_gk(ns)/qu)**2/(gkt_func(x,ns)/tu)
-       mmm(j, j, :) = mmm(j, j, :) + local_contribution !the non-gyro-averaging contribution
-    enddo
-
-  end subroutine prepare_polarization_matrix3
 
 
   pure  subroutine prepare_slowing_down_polarization_matrix(mmm, mass, charge, e_cut) 

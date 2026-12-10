@@ -7,7 +7,7 @@ module constants
   real(p_),parameter :: Mev=1.6022d-13   !unit J
   real(p_),parameter :: elementary_charge=1.6022d-19   !in unit of Coulomb
   real(p_),parameter :: epsilon0=8.8542d-12 !Permittivity of free space 
-  real(p_),parameter :: pi=3.1415926_p_
+  real(p_),parameter :: pi = acos(-1.0_p_)
   real(p_),parameter :: twopi=pi*2.0_p_
   real(p_),parameter :: fourpi=pi*4.0_p_
   real(p_),parameter :: half_pi=pi*0.5_p_

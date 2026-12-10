@@ -195,10 +195,9 @@ subroutine construct_magnetic_coordinates()
   call one_dimensional_derivative(nrad, pfn, minor_r_array, minor_r_prime_array) !to be used as interpolating table
   !call spline3ders(pfn(:), minor_r_array(:), pfn(:), dynew=minor_r_prime_array(:))
 
-  dtheta = twopi/(mpol-1) !poloidal grid spacing for equilibrium
   allocate(zgrid(mpol))
-  zgrid = [ (-pi+dtheta*(i-1), i = 1, mpol) ] !equilibrium theta grid
-  itheta0 = (mpol+1)/2 !poloidal index corresponding to theta=0 (mpol is assumed odd)
+  zgrid = [ (-pi+dtheta*(i-1), i = 1, mpol) ] ! Equilibrium theta grid
+  itheta0 = (mpol+1)/2 ! Poloidal index corresponding to theta=0 (mpol is assumed odd)
 
   allocate(r_mc(mpol, nrad))
   allocate(z_mc(mpol, nrad))
@@ -339,8 +338,8 @@ end subroutine choose_radial_grids
 
 
 subroutine construct_poloidal_coordinate(r_old, z_old, mpol_old, mpol, theta_new, r_new, z_new) !on a magnetic surface
-  use constants,only: p_, two,pi,twopi
-  use control_parameters,only: poloidal_angle_type
+  use constants, only: p_, two, pi, twopi
+  use control_parameters, only: poloidal_angle_type
   use magnetic_field, only : psi_gradient_func, b
   use math, only: arc_length
   use interpolate_module, only: linear_1d_interpolate_nonuniform
@@ -551,10 +550,11 @@ contains
 
     real(p_) :: brval,bzval,bphival,bval
     real(p_) :: b_rval,b_zval
-    real(p_) :: dradial_dr_func,dradial_dz_func !function names
-    real(p_) :: dradial_dr_func2,dradial_dz_func2 !function names
-    real(p_) :: dtheta_dr_func,dtheta_dz_func !function names
-    real(p_) :: ddelta_dr_func,ddelta_dz_func,ddelta_dr_lsf_midplane_twopi,ddelta_dz_lsf_midplane_twopi !function names
+    !real(p_) :: dradial_dr_func,dradial_dz_func !function names
+    !real(p_) :: dradial_dr_func2,dradial_dz_func2 !function names
+    !real(p_) :: dtheta_dr_func,dtheta_dz_func !function names
+    !real(p_) :: ddelta_dr_func,ddelta_dz_func
+    !real(p_) :: ddelta_dr_lsf_midplane_twopi,ddelta_dz_lsf_midplane_twopi !function names
     real(p_) :: dradial_dr_val,dradial_dz_val
     real(p_) :: dtheta_dr_val,dtheta_dz_val
     real(p_) :: ddelta_dr_val,ddelta_dz_val
@@ -825,7 +825,8 @@ end module func_in_mc
 
 module calculate_toroidal_shift_module
 contains
-  subroutine calculate_toroidal_shift(psival,x_contour,z_contour,np_lcfs,end_i,r,z,tor_shift) 
+  subroutine calculate_toroidal_shift(psival, x_contour, z_contour, np_lcfs, end_i, r,z, tor_shift) 
+    ! Calculate toroidal shift (\int_0_theta{q_hat dtheta}), which is needed in the definition of the generalized toroidal angle
     use constants, only: p_, one_half
     use magnetic_coordinates, only: sign_of_jacobian,sign_of_GSpsi_prime, itheta0
     use radial_module, only: psi_axis,psi_lcfs
@@ -833,8 +834,8 @@ contains
     use magnetic_field, only : psi_z_func,psi_r_func, g_func !toroidal field function
     implicit none
     real(p_), intent(in) :: psival
-    integer, intent(in) :: np_lcfs,end_i
-    real(p_) :: x_contour(np_lcfs),z_contour(np_lcfs)
+    integer, intent(in) :: np_lcfs, end_i
+    real(p_) :: x_contour(np_lcfs), z_contour(np_lcfs)
     real(p_), intent(in) :: r,z
     real(p_), intent(out) :: tor_shift
     real(p_) :: x_mid,z_mid,gx0,dl, g_value
@@ -842,7 +843,6 @@ contains
     integer :: i
 
     g_value = g_func(psival)
-
     tor_shift = 0._p_
     if (end_i .lt. itheta0) then 
        do i = itheta0-1, end_i+1, -1
@@ -922,7 +922,7 @@ contains
 
     !-------------another method------------:
     tor_shift(itheta0) = 0._p_
-    do i = itheta0 + 1, m !for theta in (0:pi]
+    do i = itheta0 + 1, m ! For theta in (0:pi]
        x_mid = (x_contour(i-1) + x_contour(i))/two
        jac_mid = (jacob(i-1) + jacob(i))/two
        qhat_mid = (qhat(i-1,j) + qhat(i,j))/two
@@ -930,7 +930,7 @@ contains
        tor_shift(i) = tor_shift(i-1) + qhat_mid*dtheta
     enddo
 
-    do i = itheta0 - 1, 1, -1 !for theta in (0:-pi]
+    do i = itheta0 - 1, 1, -1 ! For theta in (0:-pi]
        x_mid = (x_contour(i+1)+x_contour(i))/two
        jac_mid = (jacob(i+1)+jacob(i))/two
        qhat_mid = (qhat(i+1,j) + qhat(i,j))/two
@@ -997,8 +997,8 @@ contains
        tor_shift_a=tor_shift_a+g_value/(x_mid*gx0)*dl
     enddo
 
-    tor_shift_a=tor_shift_a*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
-    tor_shift_b=tor_shift_b*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
+    tor_shift_a = tor_shift_a*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
+    tor_shift_b = tor_shift_b*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
   end subroutine calculate_toroidal_shift_at_theta_cut
 end module calculate_toroidal_shift_module
 
@@ -1026,8 +1026,8 @@ subroutine calculate_metric()
 
   if(myid==0) write(*,*) 'max_jacobian=', maxval(jacobian), 'min_jacobian=', minval(jacobian)
 
-  sign_of_jacobian=sign(1._p_,jacobian(mpol/3,nrad/3))
-  sign_of_GSpsi_prime=sign(1._p_,GSpsi_prime) !radial coordinator is assumed to be pfn
+  sign_of_jacobian = sign(1._p_,jacobian(mpol/3,nrad/3))
+  sign_of_GSpsi_prime = sign(1._p_,GSpsi_prime) !radial coordinator is assumed to be pfn
 
   allocate(q_with_sign(npsi))
   q_with_sign = abs(qpsi)*(-sign_bphi)*sign_of_jacobian*sign_of_GSpsi_prime !include the correct sign

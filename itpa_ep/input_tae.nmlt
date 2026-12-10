@@ -5,8 +5,9 @@
   /
 
   &control_nmlt
-  pfn_inner = 0.02
-  pfn_bdry = 0.8
+  x_inner = 0.02
+  x_outer = 0.8
+  x_bdry_coordinate = 'normalized_poloidal_flux'
   nrad = 258
   mtor = 16 !must be an even number (required by the FFT algorithm I used)
   mpol = 129 !equilibrium poloidal gridpoint number, be odd, and (mpol-1)/(numproc/ntube) must be an integer
@@ -16,12 +17,12 @@
   !poloidal_angle_type = 'equal-volume'
   !poloidal_angle_type='Boozer'
   nsegment = 6 !toroidal box is 1/nsegment of the full torus
-  nh_min = 0  !non-negative
+  nh_min = 1  !non-negative
   nh_max = 1  !non-negative
   dt_omega_i_axis = 4.0d0 !time step size
   kstart = 0
   kend = 40001
-  filter_radial = .true.
+  n0_radial_filter = .true.
   ismooth = 0
   space_charge_switch = 0
   diagnosis = .false.
@@ -29,7 +30,7 @@
   store_restart_data = .false.
   fk_switch = 0
   adiabatic_electrons = .false.
-  polarization_method = 'spectrum' 
+  polarization_method = 'spectrum'  !'interpolation' 
   mfilter = .false.
   nsm = 3 !number of gk species
   /
@@ -37,7 +38,7 @@
   &gk_nmlt !gyrokinetic species
   mass_gk(:) = 1.6735575d-27  3.3444946908181286-27  9.1093837d-31  !kg 
   charge_gk(:) = 1    1  -1 !in unit of elementary_charege
-  nm_gk_per_cell(:) = 64 64 64
+  nm_gk_per_cell(:) = 32 32 32
   gk_flr(:) = .true. .true. .false.
   density_file ="itpa_ep/ni.txt"  "itpa_ep/nf.txt"  "itpa_ep/ne.txt"
   density_unit = 1.d0 1.d0 1.d0 !value in m^(-3)

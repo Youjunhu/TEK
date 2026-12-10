@@ -582,8 +582,8 @@ end function random_yj
     !kk=minloc(x_lcfs) ! to determine the high-field side of the midplane
     !k=kk(1)
     dz = abs((z_lcfs - z_axis))
-    do i=1,np
-       if (x_lcfs(i) > x_axis) dz(i) = 10d20 !filtering
+    do i = 1, np
+       if (x_lcfs(i) > x_axis) dz(i) = 10d20 ! Filtering to exclude lfs
     enddo
     kk = minloc(dz)
     k = kk(1)
@@ -701,7 +701,7 @@ end function random_yj
     complex(p_), allocatable  :: my_field(:,:), field(:,:)
     integer :: i, ierr, kn, ntask
 
-    if (is_first.eqv..true.) then !needs to be genreated only for the first time and used multiple times
+    if (is_first.eqv..true.) then ! Needs to be genreated only for the first time and used multiple times
        is_first=.false.
        allocate(recvcounts(0:ntube-1))
        allocate(displace(0:ntube-1))
@@ -723,7 +723,7 @@ end function random_yj
           ntask = nht/ntube
           my_kn_start = TCLR*ntask + nh_min
           my_kn_end = my_kn_start + ntask-1
-          if(TCLR .eq. (ntube-1)) my_kn_end = nht-1 !the last process handles all the remainder part
+          if(TCLR .eq. (ntube-1)) my_kn_end = nh_max !the last process handles all the remainder part
           recvcounts(:)=ntask*n
           recvcounts(ntube-1)= (nht-ntask*(ntube-1))*n  !last process contains additional elements
           do i=0,ntube-1

@@ -2,7 +2,7 @@ module mapping_module ! From cylindrical coordinates to magnetic coordinates
   use constants, only: p_
   implicit none
   save
-  integer, parameter :: nx_mapping = 50, nz_mapping = 50
+  integer, parameter :: nx_mapping = 100, nz_mapping = 100
   real(p_) :: r_cyl(nx_mapping), z_cyl(nz_mapping)
   real(p_) :: radcor(nx_mapping, nz_mapping)
   real(p_) :: theta_a(nx_mapping, nz_mapping), theta_b(nx_mapping, nz_mapping)
@@ -64,7 +64,7 @@ subroutine mapping_table_for_cylindrical_to_magnetic_coordinates()
         if(i<i0 .and. j.eq.j0) then !theta cut, special treatment is needed here
            !done at the end of this subroutine
         else
-           if(within_region(i,j).eqv..true.)  call mapping(r_cyl(i),z_cyl(j),radcor(i,j),theta(i,j),tor_shift(i,j)) 
+           if(within_region(i,j)) call mapping(r_cyl(i), z_cyl(j), radcor(i,j), theta(i,j), tor_shift(i,j))
         endif
      enddo
   enddo
@@ -135,10 +135,11 @@ contains
 end subroutine mapping_table_for_cylindrical_to_magnetic_coordinates
 
 
-subroutine mapping(r,z,radcor,theta,tor_shift)
+subroutine mapping(r, z, radcor, theta, tor_shift)
   !given (R,Z), this subroutine finds the magnetic surface that passes through the point and calculates its poloidal angle and toroidal shift
   use constants,only : p_, zero,one,two,twopi,pi
   use math, only : arc_length
+  use interpolate_module, only: linear_2d_interpolate
   use boundary, only: x_lcfs,z_lcfs,np_lcfs
   use radial_module,only:r_axis,z_axis,psi_axis,psi_lcfs
   use magnetic_field,only:radcor_as_func_of_pfn
@@ -147,15 +148,15 @@ subroutine mapping(r,z,radcor,theta,tor_shift)
   use calculate_toroidal_shift_module
   use contour_mod,only : find_contour
   use magnetic_field, only : psi_func,psi_gradient_func, b
+  use magnetic_coordinates, only: mpol, nrad, zgrid, xgrid, tor_shift_mc
   implicit none
-  real(p_),intent(in):: r,z
-  real(p_),intent(out):: radcor,theta,tor_shift
+  real(p_), intent(in) :: r, z
+  real(p_), intent(out) :: radcor, theta, tor_shift
 
-  real(p_)::psival
-  real(p_):: x_contour(np_lcfs+1),z_contour(np_lcfs+1)
-  real(p_)::dl(np_lcfs), sum
+  real(p_) :: psival
+  real(p_) :: x_contour(np_lcfs+1), z_contour(np_lcfs+1)
+  real(p_) :: dl(np_lcfs), sum
 
-  real(p_),parameter:: xacc=1.0d-6 !tolerance used in bi-section root-finder
   real(p_):: x1,x2,z1,z2
 
   real(p_):: slope(np_lcfs),slope2(np_lcfs)
@@ -164,22 +165,16 @@ subroutine mapping(r,z,radcor,theta,tor_shift)
   real(p_):: value1,value2,value3, rmid,zmid,normalization,tmpx,tmpz
   real(p_),parameter:: large_number=1d30
 
-  psival=psi_func(r,z)
-  radcor=radcor_as_func_of_pfn((psival-psi_axis)/(psi_lcfs-psi_axis))
+  psival = psi_func(r,z)
+  radcor = radcor_as_func_of_pfn((psival-psi_axis)/(psi_lcfs-psi_axis))
 
-  call find_contour(psival,x_contour,z_contour)
+  call find_contour(psival, x_contour, z_contour)
+  call arc_length(x_contour, z_contour, np_lcfs, dl)
 
-  call arc_length(x_contour,z_contour,np_lcfs,dl)
-!!$     sum=0.
-!!$     do i=1,np_lcfs-1
-!!$        sum=sum+dl(i)
-!!$     enddo
-!!$     circumference=sum
-
-  normalization=0._p_
+  normalization = 0._p_
   if(poloidal_angle_type .eq. 'equal-arc') then
-     do i=2,np_lcfs !finish a full poloidal circle integration to get the normalization factor
-        normalization=normalization+dl(i-1) !equal-arc-length poloidal angle
+     do i = 2, np_lcfs !finish a full poloidal circle integration to get the normalization factor
+        normalization = normalization+dl(i-1) !equal-arc-length poloidal angle
      enddo
   elseif(poloidal_angle_type .eq. 'equal-volume') then
      do i=2,np_lcfs !finish a full poloidal circle integration to get the normalization factor
@@ -205,34 +200,34 @@ subroutine mapping(r,z,radcor,theta,tor_shift)
      stop 'please choose poloidal angle type between equal-arc/equal-volume/straight-field-line, in mapping'
   endif
 
-  call locate_poloidal_index(r,z,x_lcfs,z_lcfs,np_lcfs,end_i) !poloidal index of point (r,z) is between end_i and end_i+1
+  call locate_poloidal_index(r, z, x_lcfs, z_lcfs, np_lcfs, end_i) ! Point (r,z) poloidal index is between end_i and end_i+1
   ! if(myid.eq.0) call diagnostic1()
-  tmpx=x_contour(end_i+1) !backup the original value
-  tmpz=z_contour(end_i+1)
-  x_contour(end_i+1)=r !replace No. end_i+1 point by the given point (r,z)
-  z_contour(end_i+1)=z
-  dl(end_i)=sqrt((x_contour(end_i+1)-x_contour(end_i))**2+(z_contour(end_i+1)-z_contour(end_i))**2)
+  tmpx = x_contour(end_i+1) !backup the original value
+  tmpz = z_contour(end_i+1)
+  x_contour(end_i+1) = r ! Replace No. end_i+1 point by the given point (r,z)
+  z_contour(end_i+1) = z
+  dl(end_i) = sqrt((x_contour(end_i+1)-x_contour(end_i))**2+(z_contour(end_i+1)-z_contour(end_i))**2)
 
-  !calculate poloidal angle 
-  theta=0._p_
+  ! Calculate poloidal angle 
+  theta = 0._p_
   if(poloidal_angle_type .eq. 'equal-arc') then
-     do i=2,end_i+1
-        theta=theta+dl(i-1) !equal-arc-length poloidal angle
+     do i = 2, end_i+1
+        theta = theta + dl(i-1) ! Equal-arc-length poloidal angle
      enddo
   elseif(poloidal_angle_type .eq. 'equal-volume') then
-     do i=2,end_i+1
+     do i = 2, end_i+1
         rmid=0.5_p_*(x_contour(i-1)+x_contour(i))
         zmid=0.5_p_*(z_contour(i-1)+z_contour(i))
         theta=theta+dl(i-1)*rmid/psi_gradient_func(rmid,zmid) !equal-volume poloidal angle
      enddo
   elseif(poloidal_angle_type .eq. 'straight-field-line') then
-     do i=2,end_i+1
+     do i = 2, end_i+1
         rmid=0.5_p_*(x_contour(i-1)+x_contour(i))
         zmid=0.5_p_*(z_contour(i-1)+z_contour(i))
         theta=theta+dl(i-1)/(rmid*psi_gradient_func(rmid,zmid))
      enddo
   elseif(poloidal_angle_type .eq. 'Boozer') then
-     do i=2,end_i+1
+     do i =2, end_i+1
         rmid=0.5_p_*(x_contour(i-1)+x_contour(i))
         zmid=0.5_p_*(z_contour(i-1)+z_contour(i))
         theta=theta+dl(i-1)*b(rmid,zmid)**2*rmid/psi_gradient_func(rmid,zmid)
@@ -241,17 +236,20 @@ subroutine mapping(r,z,radcor,theta,tor_shift)
   else
      stop 'please choose poloidal angle type between equal-arc and equal-volume'
   endif
-  theta=theta*twopi/normalization-pi !normalized to the range [-pi:pi]
 
-  x_contour(end_i+1)=tmpx !restore to the original value
-  z_contour(end_i+1)=tmpz
-  call calculate_toroidal_shift(psival,x_contour,z_contour,np_lcfs,end_i,r,z,tor_shift) !calculate toroidal shift (\int_0_theta{q_hat dtheta}) which is needed in the definition of the generalized toroidal angle
+  theta = theta*twopi/normalization - pi !normalized to the range [-pi:pi]
+
+  x_contour(end_i+1) = tmpx ! Restore to the original value
+  z_contour(end_i+1) = tmpz
+  
+  !call calculate_toroidal_shift(psival, x_contour, z_contour, np_lcfs, end_i, r, z, tor_shift)
+  call linear_2d_interpolate(mpol, nrad, zgrid, xgrid, tor_shift_mc, theta, radcor, tor_shift) 
 contains
   subroutine diagnostic1()
     integer:: u
     open(newunit=u,file='tmp_contour')
     do i=1,end_i
-       write(u,*) x_contour(i),z_contour(i)
+       write(u,*) x_contour(i), z_contour(i)
     enddo
     write(u,*) 
     write(u,*) 
@@ -260,28 +258,28 @@ end subroutine mapping
 
 subroutine mapping2(r,z,radcor,tor_shift_a,tor_shift_b)
   !given (R,Z), this subroutine find the magnetic surface that passes throught the point and calculates its toroidal angle shift
-  !the same as mapping(), the difference is that this only takes care of the total_tor_shift at the theta cut, see the comments where this subroutine is called
-  use constants,only:p_
-  use constants,only:zero,one,two,twopi,pi
+  !the same as mapping(), the difference is that this only takes care of the total_tor_shift at the theta cut
+  use constants,only: p_, zero,one,two,twopi,pi
   use boundary, only: x_lcfs,z_lcfs,np_lcfs
-  use radial_module,only:r_axis,z_axis,psi_axis,psi_lcfs
+  use radial_module,only: r_axis,z_axis,psi_axis,psi_lcfs
   use calculate_toroidal_shift_module
-  use contour_mod,only : find_contour
-  use magnetic_field, only : psi_func, radcor_as_func_of_pfn
+  use contour_mod,only: find_contour
+  use magnetic_field, only: psi_func, radcor_as_func_of_pfn
+  use interpolate_module, only: linear_2d_interpolate
+  use magnetic_coordinates, only: mpol, nrad, zgrid, xgrid, tor_shift_mc
   implicit none
   real(p_),intent(in):: r,z
   real(p_),intent(out):: radcor,tor_shift_a,tor_shift_b
   real(p_)::psival
   real(p_):: x_contour(np_lcfs),z_contour(np_lcfs)
-  real(p_)::dl(np_lcfs-1)
-  integer:: i,end_i
 
-  psival=psi_func(r,z)
-  radcor=radcor_as_func_of_pfn((psival-psi_axis)/(psi_lcfs-psi_axis))
-  call find_contour(psival,x_contour,z_contour)
-
-  !  call calculate_toroidal_shift_total(psival,x_contour,z_contour,np_lcfs,dl,tor_shift_a) 
-  call calculate_toroidal_shift_at_theta_cut(psival,x_contour,z_contour,np_lcfs,tor_shift_a,tor_shift_b) !calculate toroidal shift which is needed in the definition of the generalized toroidal angle
+  psival = psi_func(r,z)
+  radcor = radcor_as_func_of_pfn((psival-psi_axis)/(psi_lcfs-psi_axis))
+  call find_contour(psival, x_contour, z_contour)
+  !call calculate_toroidal_shift_at_theta_cut(psival, x_contour, z_contour, np_lcfs, tor_shift_a, tor_shift_b)
+  call linear_2d_interpolate(mpol, nrad, zgrid, xgrid, tor_shift_mc, -pi, radcor, tor_shift_a)
+  call linear_2d_interpolate(mpol, nrad, zgrid, xgrid, tor_shift_mc, +pi, radcor, tor_shift_b) 
+  
 end subroutine mapping2
 
 
@@ -373,8 +371,8 @@ subroutine create_cylindrical_grids(r_outer_surf,z_outer_surf,np_lcfs,nx,nz,r,z,
   z_min = minval(z_outer_surf)
   z_max = maxval(z_outer_surf)
   z_width = z_max - z_min
-  dr=r_width/(nxp-1)
-  dz=z_width/(nzp-1)
+  dr = r_width/(nxp-1)
+  dz = z_width/(nzp-1)
 
   i0 = floor((r_axis-r_min)/dr)+1 !i index near the magnetic axis
   j0 = floor((z_axis-z_min)/dz)+1 !j index near the magnetic axis
@@ -431,17 +429,17 @@ contains
     !radcor0 is not calculated in this subroutine because I can use another reliable way to calculate radcor0 from (r0,z0), i.e., radcor0=radcor_as_func_of_pfn(pfn_func(r0,z0))
     !to use this iterpolation, first to make sure that (r0,z0) is within the specfied region
     use constants,only:p_,two,twopi
-    use mapping_module,only: r_cyl,z_cyl,dr,dz,radcor,theta_a,theta_b,tor_shift_a,i0,j0,tor_shift_b
+    use mapping_module, only: r_cyl, z_cyl, dr, dz, radcor,theta_a,theta_b,tor_shift_a,i0,j0,tor_shift_b
     use interpolate_module,only: linear_2d_interpolate_kernel
     implicit none
-    real(p_),intent(in):: r0,z0
-    real(p_),intent(out):: theta0,tor_shift0
-    real(p_):: radcor_tmp(2,2),theta_tmp(2,2),tor_shift_tmp(2,2),qval
-    integer::i,j,ii,jj
-    real(p_):: radcor_as_func_of_pfn,pfn_func
+    real(p_), intent(in) :: r0, z0
+    real(p_), intent(out) :: theta0, tor_shift0
+    real(p_) :: radcor_tmp(2,2), theta_tmp(2,2), tor_shift_tmp(2,2), qval
+    integer :: i, j, ii, jj
+    real(p_) :: radcor_as_func_of_pfn,pfn_func
 
-    i=floor((r0-r_cyl(1))/dr)+1
-    j=floor((z0-z_cyl(1))/dz)+1
+    i = floor((r0-r_cyl(1))/dr) + 1
+    j = floor((z0-z_cyl(1))/dz) + 1
 
     !  2D interpolations to get radcor0, theta0, and tor_shift0
 !!$  do ii=1,2
@@ -454,10 +452,9 @@ contains
 
     !  radcor0=radcor_as_func_of_pfn(pfn_func(r0,z0))
 
-
-    do ii=1,2
-       do jj=1,2
-          theta_tmp(ii,jj)=theta_a(i+ii-1,j+jj-1)
+    do ii = 1, 2
+       do jj = 1, 2
+          theta_tmp(ii,jj) = theta_a(i+ii-1, j+jj-1)
        enddo
     enddo
 
