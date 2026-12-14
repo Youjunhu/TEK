@@ -1971,14 +1971,15 @@ to
 \begin{eqnarray}
   \nabla^2 f & \approx & \frac{\partial^2 f}{\partial \psi^2} | \nabla \psi
   |^2 + 2 \frac{\partial^2 f}{\partial \psi \partial \zeta} \nabla \psi \cdot
-  \nabla \zeta + \frac{\partial^2 f}{\partial \zeta^2} | \nabla \zeta |^2
-  \nonumber\\
+  \nabla \zeta + \frac{\partial^2 f}{\partial \zeta^2} | \nabla \zeta |^2 \\
   & + & \frac{\partial f}{\partial \psi} \nabla^2 \psi + \frac{\partial
   f}{\partial \zeta} \nabla^2 \zeta . 
 \end{eqnarray}
 In gyrokinetic simulations, this approximation is often called ``the high-$n$
 approximation'', where $n$ is the toroidal mode number (mode number along
-$\zeta$ direction).
+$\zeta$ direction). In \tmtexttt{TEK} code the last two terms (the first
+derivatives of $f$) are dropped, like what is done in other gyrokinetic codes
+(e.g., \tmtexttt{GEM}).
 
 Let us consider how to calculate $\nabla^2 \psi$ and $\nabla^2 \zeta$
 appearing in the above expression. Using the divergence formula
@@ -5163,11 +5164,7 @@ them ``Clebsch coordinates'' or ``flux tube coordinates''.
 In \tmtexttt{TEK}, the principle branch of $\theta$ is chosen to be $[- \pi,
 \pi)$ with the $\theta$ cut ($\theta = \pm \pi$) corresponding to the
 high-field-side midplane, and $\theta$ is increasing along the
-counter-clockwise direction viewed along $\nabla \phi$. The gyrokinetic field
-equations are not solved at $\theta = + \pi$. Perturbations there are obtained
-by using interpolations, i.e., infer values of perturbations on $\alpha$
-gridpoints at $\theta = + \pi$ from the corresponding values at $\theta = -
-\pi$.
+counter-clockwise direction viewed along $\nabla \phi$.
 
 \begin{figure}[h]
   \resizebox{225pt}{225pt}{\includegraphics{~/theory/tek/etg_paper/ms1/test/p.png}}
@@ -5721,13 +5718,15 @@ interpolation (but performed in $\phi$ grid rather than $\alpha$ grid).
 \end{figure}
 
 In \tmtexttt{TEK}, different from the above, the principle branch of $\theta$
-is chosen to be $[- \pi : \pi)$, with the $\theta$ cut ($\theta = \pm \pi$)
-chosen to be at the high-field-side midplane. (The positive direction of
-$\theta$ is along the counter-clockwise direction when viewed along $\nabla
-\phi$.) The interpolaion across the $\theta$ cut is done in terms of $\alpha$
-(different from Fig. \ref{17-11-2-1}, where it is done in terms of $\phi$)
-because we work in $(\psi, \theta, \alpha)$ coordinates and thus $\alpha$ grid
-is available.
+is chosen to be $[- \pi : \pi)$ and the interpolaion across the $\theta$ cut
+is done in terms of $\alpha$ (different from Fig. \ref{17-11-2-1}, where it is
+done in terms of $\phi$) because we work in $(\psi, \theta, \alpha)$
+coordinates and thus $\alpha$ grid is available.
+
+(The gyrokinetic field equations are not solved at $\theta = + \pi$.
+Perturbations there are obtained by using interpolations, i.e., infer values
+of perturbations on $\alpha$ gridpoints at $\theta = + \pi$ from the
+corresponding values at $\theta = - \pi$.)
 
 When a field line finish one poloidal loop (i.e., $\Delta \theta = 2 \pi$),
 its toroidal shift is $q \Delta \theta = 2 \pi q$. Note that, for a given
