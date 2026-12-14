@@ -145,7 +145,6 @@ subroutine mapping(r, z, radcor, theta, tor_shift)
   use magnetic_field,only:radcor_as_func_of_pfn
   use control_parameters,only: poloidal_angle_type
   use domain_decomposition,only:myid
-  use calculate_toroidal_shift_module
   use contour_mod,only : find_contour
   use magnetic_field, only : psi_func,psi_gradient_func, b
   use magnetic_coordinates, only: mpol, nrad, zgrid, xgrid, tor_shift_mc
@@ -241,8 +240,7 @@ subroutine mapping(r, z, radcor, theta, tor_shift)
 
   x_contour(end_i+1) = tmpx ! Restore to the original value
   z_contour(end_i+1) = tmpz
-  
-  !call calculate_toroidal_shift(psival, x_contour, z_contour, np_lcfs, end_i, r, z, tor_shift)
+
   call linear_2d_interpolate(mpol, nrad, zgrid, xgrid, tor_shift_mc, theta, radcor, tor_shift) 
 contains
   subroutine diagnostic1()
@@ -262,7 +260,6 @@ subroutine mapping2(r,z,radcor,tor_shift_a,tor_shift_b)
   use constants,only: p_, zero,one,two,twopi,pi
   use boundary, only: x_lcfs,z_lcfs,np_lcfs
   use radial_module,only: r_axis,z_axis,psi_axis,psi_lcfs
-  use calculate_toroidal_shift_module
   use contour_mod,only: find_contour
   use magnetic_field, only: psi_func, radcor_as_func_of_pfn
   use interpolate_module, only: linear_2d_interpolate
@@ -276,7 +273,7 @@ subroutine mapping2(r,z,radcor,tor_shift_a,tor_shift_b)
   psival = psi_func(r,z)
   radcor = radcor_as_func_of_pfn((psival-psi_axis)/(psi_lcfs-psi_axis))
   call find_contour(psival, x_contour, z_contour)
-  !call calculate_toroidal_shift_at_theta_cut(psival, x_contour, z_contour, np_lcfs, tor_shift_a, tor_shift_b)
+
   call linear_2d_interpolate(mpol, nrad, zgrid, xgrid, tor_shift_mc, -pi, radcor, tor_shift_a)
   call linear_2d_interpolate(mpol, nrad, zgrid, xgrid, tor_shift_mc, +pi, radcor, tor_shift_b) 
   
@@ -441,16 +438,7 @@ contains
     i = floor((r0-r_cyl(1))/dr) + 1
     j = floor((z0-z_cyl(1))/dz) + 1
 
-    !  2D interpolations to get radcor0, theta0, and tor_shift0
-!!$  do ii=1,2
-!!$     do jj=1,2
-!!$        radcor_tmp(ii,jj)=radcor(i+ii-1,j+jj-1)
-!!$     enddo
-!!$  enddo
-!!$
-!!$  call linear_2d_interpolate_kernel(r_cyl(i),z_cyl(j),radcor_tmp,r0,z0,radcor0)
-
-    !  radcor0=radcor_as_func_of_pfn(pfn_func(r0,z0))
+    !  2D interpolations to get theta0, and tor_shift0
 
     do ii = 1, 2
        do jj = 1, 2
@@ -458,10 +446,6 @@ contains
        enddo
     enddo
 
-!!$ if(i>i0 .and. j+1.eq.j0) then !handle the boundary at the low-field-side midplane
-!!$theta_tmp(1,2)=twopi 
-!!$theta_tmp(2,2)=twopi 
-!!$endif
     if(i<i0 .and. j.eq.j0) then !handle the boundary at the high-field-side (theta cut)
        theta_tmp(1,1)=theta_b(i,j0)
        theta_tmp(2,1)=theta_b(i+1,j0)
@@ -474,23 +458,12 @@ contains
        enddo
     enddo
 
-!!$if(i>i0 .and. j+1.eq.j0) then !handle the boundary at the low-field-side midplne
-!!$!qval=2.3074808101594884*1.0004
-!!$!tor_shift_tmp(1,2)=two*tor_shift(i,j)-tor_shift(i,j-1) 
-!!$!tor_shift_tmp(1,2)=qval*twopi
-!!$!tor_shift_tmp(2,2)=qval*twopi
-!!$tor_shift_tmp(1,2)=tor_shift_b(i,j0)
-!!$tor_shift_tmp(2,2)=tor_shift_b(i+1,j0)
-!!$endif
-
     if(i<i0 .and. j.eq.j0) then !handle the boundary at the high-field-side midplane (theta cut)
        tor_shift_tmp(1,1)=tor_shift_b(i,j0)
        tor_shift_tmp(2,1)=tor_shift_b(i+1,j0)
     endif
 
     call linear_2d_interpolate_kernel(r_cyl(i),z_cyl(j),tor_shift_tmp,r0,z0,tor_shift0)
-
-    !alpha0=phi0-tor_shift0
 
   end subroutine interpolate_from_cylindrical_to_magnetic_coordinates
 

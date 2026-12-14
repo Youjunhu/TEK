@@ -5,7 +5,7 @@ program main
   use normalizing, only: bn,ln, dtao_main, qu, tu, vu, nu
   use magnetic_coordinates, only: mpol,nrad, xlow, xupp, nsegment, dtheta, vol, grad_psi, &
        & mpar, mtor, zgrid, tor_shift_mc, toroidal_range, GSpsi_prime
-  use magnetic_field, only: qfunc, pfn_func
+  use magnetic_field, only: pfn_func
   use func_in_mc, only: minor_r_radcor
   use table_in_mc, only: prepare_table_in_mc
   use radial_module, only: baxis, r_axis, minor_a, radcor_fixed, j_fixed, qpsi
@@ -34,7 +34,7 @@ program main
        &  apara, apara_h, apara_s, apara_s_old, ax, ay, az, ahx, ahy, ahz, apara_dft, antenna
   use domain_decomposition, only: myid,numprocs, nvp, tube_comm, grid_comm, ntube, gclr, tclr, &
        & dtheta2,theta_start,my_right,my_left, my_right2, my_left2, multi_eq_cells, ipol_eq, dvol
-  use misc, only: calculate_dvol
+  use misc, only: calculate_dvol, qfunc
 
   use fk_particle_coordinates_transform_module, only: compute_particle_magnetic_coordinates, &
        & clean_up_lost_markers_fk, count_lost_markers_fk

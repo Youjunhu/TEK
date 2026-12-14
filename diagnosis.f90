@@ -899,7 +899,8 @@ end module spectrum_diagnostic
 subroutine visualize_grid()
   use constants, only : p_, twopi, zero
   use magnetic_coordinates, only : r_mc, z_mc, mpol,nrad, mtor, ygrid, tor_shift_mc, toroidal_range
-  use magnetic_field, only : psi_func, qfunc0
+  use magnetic_field, only : psi_func
+  use misc, only: qfunc0
   use math, only : shift_toroidal
   implicit none
   integer, parameter :: npt=2000
@@ -1289,8 +1290,6 @@ subroutine check_field_line_in_field_aligned_coordinates(r,z,phi,npt,qval)
   real(p_):: sum=0._p_,real_shift,total_shift,tmp_array(nx_mapping)
   integer:: j,kk
 
-
-
   do j=1,npt
      radcor(j)=radcor_as_func_of_pfn(pfn_func(r(j),z(j))) !get radial coordinate
      call interpolate_from_cylindrical_to_magnetic_coordinates(r(j),z(j),theta(j),tor_shift(j))
@@ -1336,7 +1335,7 @@ subroutine safety_factor_a_field_line(r,z,phi,npt,qval)
   !given a field line, calculate its safety factor
   use constants, only: p_, two, twopi
   use magnetic_field, only : psi_func
-  use magnetic_field, only : qfunc0
+  use misc, only : qfunc0
   implicit none
   integer, intent(in) :: npt
   real(p_), intent(in) :: r(npt), z(npt), phi(npt)

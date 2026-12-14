@@ -63,7 +63,7 @@ contains
 
     do kn = 0, nh_max !for each toroidal Fourier component, LU factorize the radial coeff matrix
        ! Computes LU factorization of a general matrix using partial pivoting with row interchanges.
-       call ZGETRF(nx, nx, poisson_matrix(:,:,kn), nx, ipiv(:,kn), info) 
+       call ZGETRF(nx, nx, poisson_matrix(:,:,kn), nx, ipiv(:,kn), info)
     enddo
 
   end subroutine prepare_poisson_matrix

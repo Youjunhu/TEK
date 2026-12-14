@@ -5,7 +5,7 @@ contains
     use magnetic_coordinates,only: xlow, xupp, vol, &
          & mpol,nrad, zgrid, xgrid, tor_shift_mc, &
          & jacobian, toroidal_range, toroidal_range
-    use gk_module,only: total_nm_gk, mass_gk, tgk0, w_unit, &
+    use gk_module,only: mass_gk, tgk0, w_unit, &
          & vn_gk, gk_spatial_loading_scheme, gk_velocity_loading_scheme 
     use magnetic_field, only : pfn_func
     use gk_profile_funcs,only : gkn_func
@@ -16,7 +16,7 @@ contains
     use misc, only: abs_jacobian_func
     use pputil
     use math,only: shift_toroidal
-    use func_in_mc, only:  br_mc_func, bz_mc_func, bphi_mc_func
+    use func_in_mc, only:  br_mc_func, bz_mc_func, bphi_mc_func, tor_shift_func
     use map_to_mc, only: interpolate_from_cylindrical_to_magnetic_coordinates
     implicit none
     integer, intent(in) :: ns
@@ -25,7 +25,7 @@ contains
     real(p_), intent(out) :: vpar_gk(:), upar_gk(:), mu_gk(:), v_gk(:), ps_vol_gk(:), w_gk(:)
     logical, intent(out) :: lost(:)
 
-    integer :: iseed
+    integer :: iseed, total_nm
     integer, parameter :: max_try=10000 !used in rejection method
     real(p_) :: radcor_val,theta_val,rannum1,rannum2, rannum3, z1, z2, tmp, scalar
     integer :: i, j, ierr, nmax
@@ -242,6 +242,7 @@ contains
        lost(i) = xgc(i)>xupp .or. xgc(i)<xlow
        if ( .not. lost(i)) then
           call interpolate_from_cylindrical_to_magnetic_coordinates(r_gc(i), zcly_gc(i), zgc(i), tor_shift0)
+          tor_shift0 = tor_shift_func(zgc(i), xgc(i)) ! use the same numerical table (as that used in pusher) to get tor_shift 
           ygc(i) = phi_gc(i) - tor_shift0
        else
           zgc(i) = -pi + random_yj(0)*twopi ! trash values
@@ -252,26 +253,26 @@ contains
 
     !if(myid.eq.0) call calculate_possibility_density(vpar_gk,nm,100,minval(vpar_gk),maxval(vpar_gk))
     !if(myid.eq.0) call calculate_possibility_density(mu_gk,nm,100,minval(mu_gk),maxval(mu_gk))
-
+    total_nm = nm * numprocs
     if(gk_spatial_loading_scheme(ns)==1 .and. gk_velocity_loading_scheme(ns)==1) then
        do i = 1, nm
           call linear_2d_interpolate(mpol, nrad, zgrid, xgrid, jacobian, zgc(i), xgc(i), jacobian_val)
-          ps_vol_gk(i) = abs(jacobian_val)*twopi*toroidal_range*(xupp-xlow)*(vmax-vmin)**3/total_nm_gk(ns)
+          ps_vol_gk(i) = abs(jacobian_val)*twopi*toroidal_range*(xupp-xlow)*(vmax-vmin)**3/total_nm
        enddo
 
     elseif(gk_spatial_loading_scheme(ns)==1 .and. (gk_velocity_loading_scheme(ns)==2 .or. gk_velocity_loading_scheme(ns)==3)) then
-       normalizing_factor=total_nm_gk(ns)/(twopi*toroidal_range*(xupp-xlow)*(sqrt(pi)*vt/vn_gk(ns))**3)
+       normalizing_factor=total_nm/(twopi*toroidal_range*(xupp-xlow)*(sqrt(pi)*vt/vn_gk(ns))**3)
        do i = 1, nm
           call linear_2d_interpolate(mpol,nrad,zgrid,xgrid,jacobian,zgc(i),xgc(i),jacobian_val)
           ps_vol_gk(i) = abs(jacobian_val)/(normalizing_factor*maxwellian0(v_gk(i)*vn_gk(ns),ns))
        enddo
     elseif(gk_spatial_loading_scheme(ns)==2 .and. gk_velocity_loading_scheme(ns)==1) then
-       normalizing_factor = total_nm_gk(ns)/(vol*(vmax-vmin)**3)
+       normalizing_factor = total_nm/(vol*(vmax-vmin)**3)
        do i=1,nm
           ps_vol_gk(i)=one/(normalizing_factor)
        enddo
     elseif((gk_spatial_loading_scheme(ns)==2) .and. (gk_velocity_loading_scheme(ns)==2 .or. gk_velocity_loading_scheme(ns)==3)) then
-       normalizing_factor = total_nm_gk(ns)/(vol*(sqrt(pi)*vt/vn_gk(ns))**3) 
+       normalizing_factor = total_nm/(vol*(sqrt(pi)*vt/vn_gk(ns))**3) 
        do i = 1, nm
           ps_vol_gk(i) = one/(normalizing_factor*maxwellian0(v_gk(i)*vn_gk(ns),ns))
        enddo

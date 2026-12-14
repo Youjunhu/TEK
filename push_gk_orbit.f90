@@ -7,7 +7,7 @@ contains
     use gk_module, only: nm_gk, charge_sign_gk, gk_nonlinear
     use math, only: shift_toroidal
     use magnetic_coordinates, only : toroidal_range, xlow, xupp
-    use magnetic_field, only: qfunc
+    use misc, only: qxfunc
     implicit none
     integer, intent(in) :: ns
     logical, intent(in) :: lost(:)
@@ -19,7 +19,7 @@ contains
     real(p_), intent(out) :: x_new(:), y_new(:), z_new(:), vpar_new(:), upar_new(:)
     real(p_) :: xdrift, zdrift, ydrift, norm
     integer :: nm, k
-    
+
     norm = charge_sign_gk(ns)*twopi*Tu/(Bn*Ln*qu*vu)
     nm = nm_gk(ns)
     do k = 1, nm
@@ -45,30 +45,31 @@ contains
        x_new(k) = x_old(k) + xdrift*dt
        z_new(k) = z_old(k) + zdrift*dt
        y_new(k) = y_old(k) + ydrift*dt
-       
+
        upar_new(k)  = upar_old(k) + upar_dot(k)*dt
        vpar_new(k)  = vpar_old(k) + mirror_force(k)*dt
        !vpar_new(k) = upar_new(k) - ah(k)*norm
-       
-       ! Comment out the following if-structure if you do not want particle refilling:
-       ! if ((x_new(k) > xupp) .or. (x_new(k) < xlow) ) then
-       !    x_new(k) = x_old(k)
-       !    z_new(k) = - z_old(k)
-       !    y_new(k) = y_old(k) + 2*qfunc(x_old(k))*z_old(k)
-       !    weight(k) = 0
-       !  endif
 
-       if ((z_new(k) .ge. pi) .or. (z_new(k) < -pi)) &
-            & call shift_gc_theta_then_alpha(x_new(k), z_new(k), y_new(k))
+       ! Comment out the following if-structure if you do not want particle refilling:
+       if ((x_new(k) > xupp) .or. (x_new(k) < xlow) ) then
+          x_new(k) = x_old(k)
+          z_new(k) = - z_old(k)
+          y_new(k) = y_old(k) + 2*qxfunc(x_old(k))*z_old(k)
+          weight(k) = 0
+        endif
+
+       if ((z_new(k) .ge. pi) .or. (z_new(k) < -pi)) then
+          call shift_gc_theta_then_alpha(x_new(k), z_new(k), y_new(k))
+       endif
        call shift_toroidal(y_new(k), toroidal_range)
     enddo
 
   end subroutine push_gc
 
   pure  subroutine shift_gc_theta_then_alpha(radcor, theta, alpha)
-    !shift theta, and then shift alpha so that phi is not changed, i.e., keep the particle in the same sptial location
+    !shift theta, and then shift alpha so that phi is not changed, i.e., keep the particle at the same sptial location
     use constants, only: p_, twopi, pi
-    use magnetic_field, only: qfunc
+    use misc, only: qxfunc
     implicit none
     real(p_), intent(in) :: radcor
     real(p_), intent(inout) :: theta, alpha
@@ -82,8 +83,8 @@ contains
     endif
 
     !alpha shift is needed to make the cylindrical toroidal angle phi be the same as the value before the theta-shifting,
-    !i.e., make the particle lie at the same sptaial location when doing the theta-shifting
-    alpha = alpha + ishift*twopi*qfunc(radcor) 
+    !i.e., make the particle stay at the same sptaial location when doing the theta-shifting
+    alpha = alpha + ishift*twopi*qxfunc(radcor) 
   end subroutine shift_gc_theta_then_alpha
 
 end module gk_trajectory_pusher

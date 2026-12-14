@@ -157,24 +157,21 @@ pure  subroutine gyro_average0(flr, x_ring, y_ring, z_ring, phix, phix_av)
     integer :: i, j, ii, jj, i_plus1
 
     dx = xarray(2) - xarray(1)
-    i = floor(one+(x-xarray(1))/dx)
+    i = min(nx, floor(one+(x-xarray(1))/dx))
     i_plus1 = i+1
     if(i==nx) i_plus1 = 1 !periodic condition
 
     dz = zarray(2) - zarray(1)
     j = floor(one+(z-zarray(1))/dz)
 
-    if(j>=nz .or. j<1) then
-       fval =0
-       return
-    endif
-
-    slope = (psi(i_plus1,j)-psi(i,j))/dx
-    t1 = psi(i,j)+slope*(x-xarray(i))
-    slope = (psi(i_plus1,j+1)-psi(i,j+1))/dx
-    t2 = psi(i,j+1)+slope*(x-xarray(i))
+    if(j==nz) j = nz -1
+    
+    slope = (psi(i_plus1,j) - psi(i,j))/dx
+    t1 = psi(i,j) + slope*(x-xarray(i))
+    slope = (psi(i_plus1,j+1) - psi(i,j+1))/dx
+    t2 = psi(i,j+1) + slope*(x-xarray(i))
     slope = (t2-t1)/dz
-    fval = t1+slope*(z-zarray(j))
+    fval = t1 + slope*(z-zarray(j))
   end function interpolate2d
 
 end module gyro_average_mod

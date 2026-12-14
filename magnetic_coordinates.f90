@@ -19,7 +19,7 @@ module magnetic_coordinates
   real(p_), dimension(:,:), allocatable :: r_mc, z_mc !SI units
   real(p_), dimension(:,:), allocatable :: tor_shift_mc, jacobian, abs_jacobian, qhat
   real(p_), dimension(:), allocatable :: tor_shift_left_bdry_minus_one 
-  real(p_), dimension(:), allocatable :: jacobian_av
+  real(p_), dimension(:), allocatable :: jacobian_av, jacobian_av2
   !GSpsi_array is the poloidal flux appearing in the GS equation (i.e. poiloidal_magnetic_flux/twopi) in SI units (Web/rad)
   real(p_), dimension(:), allocatable :: GSpsi_array, pfn, tfn, minor_r_array, minor_r_prime_array
 
@@ -444,7 +444,39 @@ end subroutine plasma_volume_of_computational_region
 module misc
 
 contains
+    pure  real(p_) function qxfunc(pfn) result(f) ! Safety factor, with correct sign, using numerical table calculated in TEK
+    use constants, only: p_
+    use magnetic_coordinates, only: nrad, xgrid
+    use radial_module, only: qrad
+    use interpolate_module, only: linear_1d_interpolate
+    implicit none
+    real(p_), intent(in) :: pfn
+    
+    call linear_1d_interpolate(nrad, xgrid, qrad, pfn, f)  
+  end function qxfunc
 
+
+   pure  real(p_) function qfunc(pfn) result(f) !safety factor, with correct sign, using gfile data
+    use constants, only: p_
+    use radial_module, only: npsi, pfn_npsi, q_with_sign
+    use interpolate_module, only: linear_1d_interpolate
+    implicit none
+    real(p_), intent(in) :: pfn
+    
+    call linear_1d_interpolate(npsi, pfn_npsi, q_with_sign, pfn, f)  
+  end function qfunc
+
+
+  pure real(p_) function qfunc0(psival) result(f) !safety factor
+    !not used in computing the orbits, only used to do analytical estimation of some quantities, such as bounce frequency
+    use constants,only:p_
+    use radial_module,only:npsi,psi_1d,qpsi
+    use interpolate_module,only: linear_1d_interpolate
+    implicit none
+    real(p_), intent(in):: psival
+    call linear_1d_interpolate(npsi,psi_1d,qpsi,psival,f)  
+  end function qfunc0
+  
 subroutine magnetic_coordinates_to_cylindrical_coordinates(theta,radcor,r,z) !given (theta,radcor), return (R,Z)
   use constants, only: p_
   use magnetic_coordinates, only: mpol,nrad,r_mc,z_mc,zgrid,xgrid
@@ -825,181 +857,35 @@ end module func_in_mc
 
 module calculate_toroidal_shift_module
 contains
-  subroutine calculate_toroidal_shift(psival, x_contour, z_contour, np_lcfs, end_i, r,z, tor_shift) 
-    ! Calculate toroidal shift (\int_0_theta{q_hat dtheta}), which is needed in the definition of the generalized toroidal angle
-    use constants, only: p_, one_half
-    use magnetic_coordinates, only: sign_of_jacobian,sign_of_GSpsi_prime, itheta0
-    use radial_module, only: psi_axis,psi_lcfs
-    use domain_decomposition, only: myid
-    use magnetic_field, only : psi_z_func,psi_r_func, g_func !toroidal field function
+
+  pure subroutine calculate_toroidal_shift(qhat, m, tor_shift, tor_shift_left_bdry_minus_one, qx)
+    use constants, only: p_, two, twopi
+    use magnetic_coordinates, only: dtheta, itheta0
+    use domain_decomposition, only: multi_eq_cells
     implicit none
-    real(p_), intent(in) :: psival
-    integer, intent(in) :: np_lcfs, end_i
-    real(p_) :: x_contour(np_lcfs), z_contour(np_lcfs)
-    real(p_), intent(in) :: r,z
-    real(p_), intent(out) :: tor_shift
-    real(p_) :: x_mid,z_mid,gx0,dl, g_value
-    real(p_) :: pfn,mr,costh,sinth,r0
+    integer, intent(in) :: m
+    real(p_), intent(in) :: qhat(m)
+    real(p_), intent(out) :: tor_shift(m), tor_shift_left_bdry_minus_one, qx
+    real(p_) :: qhat_mid
     integer :: i
 
-    g_value = g_func(psival)
-    tor_shift = 0._p_
-    if (end_i .lt. itheta0) then 
-       do i = itheta0-1, end_i+1, -1
-          x_mid=(x_contour(i)+x_contour(i-1))*one_half
-          z_mid=(z_contour(i)+z_contour(i-1))*one_half
-          gx0=sqrt((psi_z_func(x_mid,z_mid))**2+(psi_r_func(x_mid,z_mid))**2)
-          dl=-sqrt((x_contour(i)-x_contour(i-1))**2+(z_contour(i)-z_contour(i-1))**2)
-          tor_shift=tor_shift+g_value/(x_mid*gx0)*dl
-       enddo
-       x_mid=(x_contour(end_i+1)+r)*one_half
-       z_mid=(z_contour(end_i+1)+z)*one_half
-       gx0=sqrt((psi_z_func(x_mid,z_mid))**2+(psi_r_func(x_mid,z_mid))**2)
-       dl=-sqrt((x_contour(end_i+1)-r)**2+(z_contour(end_i+1)-z)**2)
-       tor_shift=tor_shift+g_value/(x_mid*gx0)*dl
-
-    elseif(end_i.ge.itheta0) then
-       x_contour(end_i+1)=r !replace No. end_i+1 point by the given point (r,z)
-       z_contour(end_i+1)=z
-       do i=itheta0, end_i
-          x_mid=(x_contour(i)+x_contour(i+1))*one_half
-          z_mid=(z_contour(i)+z_contour(i+1))*one_half
-          gx0=sqrt((psi_z_func(x_mid,z_mid))**2+(psi_r_func(x_mid,z_mid))**2)
-          dl=sqrt((x_contour(i)-x_contour(i+1))**2+(z_contour(i)-z_contour(i+1))**2)
-          tor_shift=tor_shift+g_value/(x_mid*gx0)*dl
-       enddo
-    endif
-    !--for testing----analytical formula, for concentric circular configuration
-!!$  r0=1.32_p_
-!!$  mr=sqrt((x_contour(end_i+1)-r0)**2+(z_contour(end_i+1)-0._p_)**2)
-!!$  costh=(x_contour(end_i+1)-r0)/mr
-!!$  sinth=z_contour(end_i+1)/mr
-!!$  pfn=(psival-psi_axis)/(psi_lcfs-psi_axis)
-!!$  tor_shift=2*qfunc(pfn)*atan((r0-mr)/sqrt(r0**2-mr**2)*sinth/(costh+1))
-    !----for tesing----------------------
-
-!!$  do i=2,end_i+1
-!!$     x_mid=(x_contour(i-1)+x_contour(i))*one_half
-!!$     tor_shift=tor_shift+g_value/(x_mid*gx0(i-1))*dl(i-1)
-!!$  enddo
-    tor_shift=tor_shift*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
-  end subroutine calculate_toroidal_shift
-
-
-  pure subroutine calculate_toroidal_shift2(j, g_value, x_contour,z_contour, jacob, m, &
-       & tor_shift, tor_shift_left_bdry_minus_one)
-    !cf. calculate_toroidal_shift, the differences are (1) g_value instead of psival is provided as input;
-    !(2) compute a series of tor_shift on a magnetic surface (rather than a single value). The theta range is [-pi:pi]
-    use constants, only: p_, one_half, two
-    use magnetic_coordinates, only: dtheta, sign_of_jacobian,sign_of_GSpsi_prime,itheta0, GSpsi_array, GSpsi_prime, qhat
-    use domain_decomposition, only: dtheta2, multi_eq_cells
-    use magnetic_field, only: psi_z_func, psi_r_func
-    implicit none
-    integer,intent(in) :: j, m
-    real(p_),intent(in) :: g_value
-    real(p_),intent(in) :: x_contour(m), z_contour(m), jacob(m)
-    real(p_),intent(out) :: tor_shift(m), tor_shift_left_bdry_minus_one
-    real(p_) :: gx0, dl, sum, x_mid, z_mid, jac_mid, qhat_mid
-    integer :: i
-
-!!$  tor_shift(itheta0) = 0._p_
-!!$  do i=itheta0+1, m !for theta in (0:pi]
-!!$     x_mid=(x_contour(i-1)+x_contour(i))/two
-!!$     z_mid=(z_contour(i-1)+z_contour(i))/two
-!!$     gx0=sqrt((psi_r_func(x_mid,z_mid))**2+(psi_z_func(x_mid,z_mid))**2)
-!!$     dl=sqrt((x_contour(i)-x_contour(i-1))**2+(z_contour(i)-z_contour(i-1))**2)
-!!$     tor_shift(i) = tor_shift(i-1) + g_value/(x_mid*gx0)*dl
-!!$  enddo
-!!$
-!!$  do i=itheta0-1, 1, -1 !for theta in (0:-pi]
-!!$     x_mid=(x_contour(i+1)+x_contour(i))/two
-!!$     z_mid=(z_contour(i+1)+z_contour(i))/two
-!!$     gx0=sqrt((psi_r_func(x_mid,z_mid))**2+(psi_z_func(x_mid,z_mid))**2) 
-!!$     dl=sqrt((x_contour(i)-x_contour(i+1))**2+(z_contour(i)-z_contour(i+1))**2)
-!!$     tor_shift(i) = tor_shift(i+1) - g_value/(x_mid*gx0)*dl
-!!$  enddo
-!!$  tor_shift = tor_shift*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
-
-    !-------------another method------------:
     tor_shift(itheta0) = 0._p_
     do i = itheta0 + 1, m ! For theta in (0:pi]
-       x_mid = (x_contour(i-1) + x_contour(i))/two
-       jac_mid = (jacob(i-1) + jacob(i))/two
-       qhat_mid = (qhat(i-1,j) + qhat(i,j))/two
-       !tor_shift(i) = tor_shift(i-1) - g_value/(x_mid**2)*jac_mid/GSpsi_prime*dtheta
+       qhat_mid = (qhat(i-1) + qhat(i))/two
        tor_shift(i) = tor_shift(i-1) + qhat_mid*dtheta
     enddo
 
     do i = itheta0 - 1, 1, -1 ! For theta in (0:-pi]
-       x_mid = (x_contour(i+1)+x_contour(i))/two
-       jac_mid = (jacob(i+1)+jacob(i))/two
-       qhat_mid = (qhat(i+1,j) + qhat(i,j))/two
-       !tor_shift(i) = tor_shift(i+1) + g_value/(x_mid**2)*jac_mid/GSpsi_prime*dtheta
+       qhat_mid = (qhat(i+1) + qhat(i))/two
        tor_shift(i) = tor_shift(i+1) - qhat_mid*dtheta
     enddo
-    !---------------------------------------
-    !another way of calculating tor_shift
-!!$ tor_shift(1)=0._p_
-!!$  do i=1,m-1 
-!!$     x_mid=(x_contour(i+1)+x_contour(i))*one_half
-!!$     z_mid=(z_contour(i+1)+z_contour(i))*one_half
-!!$     gx0=sqrt((psi_r_func(x_mid,z_mid))**2+(psi_z_func(x_mid,z_mid))**2)
-!!$     dl=sqrt((x_contour(i+1)-x_contour(i))**2+(z_contour(i+1)-z_contour(i))**2)
-!!$     tor_shift(i+1)=tor_shift(i)+g_value/(x_mid*gx0)*dl
-!!$  enddo
-!!$  tor_shift=tor_shift-tor_shift(itheta0)
-
-!!$  tor_shift(1)=0._p_
-!!$  do i=2,m
-!!$     x_mid=(x_contour(i-1)+x_contour(i))*one_half
-!!$     z_mid=(z_contour(i-1)+z_contour(i))*one_half
-!!$     gx0=sqrt((psi_r_func(x_mid,z_mid))**2+(psi_z_func(x_mid,z_mid))**2)
-!!$     dl=sqrt((x_contour(i)-x_contour(i-1))**2+(z_contour(i)-z_contour(i-1))**2)
-!!$     tor_shift(i)=tor_shift(i-1)+g_value/(x_mid*gx0)*dl
-!!$  enddo
-    !tor_shift = tor_shift*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
-
+    qx = (tor_shift(m) - tor_shift(1))/twopi
     tor_shift_left_bdry_minus_one = tor_shift(1) - (tor_shift(m) - tor_shift(m-multi_eq_cells))
 
-  end subroutine calculate_toroidal_shift2
+  end subroutine calculate_toroidal_shift
 
 
-  subroutine calculate_toroidal_shift_at_theta_cut(psival,x_contour,z_contour,np,tor_shift_a,tor_shift_b)
-    use constants,only: p_, one_half
-    use magnetic_coordinates,only: sign_of_jacobian, sign_of_GSpsi_prime, itheta0
-    use domain_decomposition,only:myid
-    use magnetic_field, only : psi_z_func,psi_r_func, g_func
-    implicit none
-    real(p_),intent(in):: psival
-    integer,intent(in):: np
-    real(p_),intent(in):: x_contour(np),z_contour(np)
-    real(p_),intent(out):: tor_shift_a, tor_shift_b
-    real(p_):: x_mid,z_mid,gx0,dl, g_value
-    integer:: i
 
-    g_value=g_func(psival)
-
-    tor_shift_b=0._p_
-    do i=itheta0+1,np ! for location near the cut above the midplane
-       x_mid=(x_contour(i)+x_contour(i-1))*one_half
-       z_mid=(z_contour(i)+z_contour(i-1))*one_half
-       gx0=sqrt((psi_z_func(x_mid,z_mid))**2+(psi_r_func(x_mid,z_mid))**2)
-       dl=sqrt((x_contour(i)-x_contour(i-1))**2+(z_contour(i)-z_contour(i-1))**2)
-       tor_shift_b=tor_shift_b+g_value/(x_mid*gx0)*dl
-    enddo
-
-    tor_shift_a=0._p_
-    do i=itheta0,2,-1 ! for location near the cut below the midplane
-       x_mid=(x_contour(i)+x_contour(i-1))*one_half
-       z_mid=(z_contour(i)+z_contour(i-1))*one_half
-       gx0=sqrt((psi_z_func(x_mid,z_mid))**2+(psi_r_func(x_mid,z_mid))**2)
-       dl=-sqrt((x_contour(i)-x_contour(i-1))**2+(z_contour(i)-z_contour(i-1))**2)
-       tor_shift_a=tor_shift_a+g_value/(x_mid*gx0)*dl
-    enddo
-
-    tor_shift_a = tor_shift_a*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
-    tor_shift_b = tor_shift_b*(-sign_of_jacobian)/sign_of_GSpsi_prime !include the correct sign
-  end subroutine calculate_toroidal_shift_at_theta_cut
 end module calculate_toroidal_shift_module
 
 
@@ -1010,12 +896,12 @@ subroutine calculate_metric()
        & qhat, jacobian, & !as output
        & pfn_inner,pfn_bdry,GSpsi_array, &
        & zgrid, xgrid, &
-       & sign_of_jacobian,sign_of_GSpsi_prime, GSpsi_prime , grad_psi 
+       & sign_of_jacobian,sign_of_GSpsi_prime, GSpsi_prime, grad_psi
 
   use radial_module, only: psi_lcfs,psi_axis, npsi, sign_bphi, qpsi
   use radial_module, only: q_with_sign, qrad !as output
-  use magnetic_field, only : g_func, qfunc
-  use calculate_toroidal_shift_module, only : calculate_toroidal_shift2
+  use magnetic_field, only : g_func
+  use calculate_toroidal_shift_module, only : calculate_toroidal_shift
   use domain_decomposition, only: myid
   use control_parameters, only: diagnosis
   implicit none
@@ -1030,13 +916,8 @@ subroutine calculate_metric()
   sign_of_GSpsi_prime = sign(1._p_,GSpsi_prime) !radial coordinator is assumed to be pfn
 
   allocate(q_with_sign(npsi))
-  q_with_sign = abs(qpsi)*(-sign_bphi)*sign_of_jacobian*sign_of_GSpsi_prime !include the correct sign
-  ! after this call, function "qfunc" is ready to be used
-  allocate(qrad(nrad))
-  do i = 1, nrad
-     qrad(i) = qfunc(xgrid(i))
-  enddo
-  if(myid==0) write(*,*) 'q_inner=', qrad(1), 'q_bdry=', qrad(nrad)
+  q_with_sign = abs(qpsi)*(-sign_bphi)*sign_of_jacobian*sign_of_GSpsi_prime ! include the correct sign
+  ! after this, numerical table is ready, so the function "qfunc" is ready to be used
 
   allocate(tor_shift_mc(mpol, nrad))
   allocate(tor_shift_left_bdry_minus_one(nrad)) 
@@ -1049,14 +930,14 @@ subroutine calculate_metric()
         qhat(i,j) = -g/r_mc(i,j)**2*jacobian(i,j)/GSpsi_prime
      enddo
   enddo
-
+  
+  allocate(qrad(nrad))
   do j = 1, nrad
-     g = g_func(GSpsi_array(j))
-     call calculate_toroidal_shift2(j, g, r_mc(:,j), z_mc(:,j), jacobian(:,j), mpol, &
-          & tor_shift_mc(:,j), tor_shift_left_bdry_minus_one(j))
-
+     call calculate_toroidal_shift(qhat(:,j), mpol, tor_shift_mc(:,j), tor_shift_left_bdry_minus_one(j), qrad(j))
   enddo
 
+  if(myid==0) write(*,*) 'q_inner=', qrad(1), 'q_bdry=', qrad(nrad)
+  
 !!$ if(myid.eq.0) call draw_grids_on_theta_isosurface(mpol,nrad,tor_shift_mc,r_mc,z_mc)
 !!$ if(myid.eq.0) call draw_alpha_isosurface(mpol,nrad,tor_shift_mc,r_mc,z_mc)
 !!$ if(myid.eq.0) call draw_alpha_contours_on_a_magnetic_surface(mpol,nrad,tor_shift_mc,r_mc,z_mc) !i.e., magnetic field lines
@@ -1084,14 +965,12 @@ contains
   end subroutine diagnostic1
 
   subroutine diagnostic2()
-    use magnetic_coordinates, only : pfn, dl_mc
+    use magnetic_coordinates, only: pfn, dl_mc
     use func_in_mc, only: minor_r_radcor
+    use misc, only: qfunc, qxfunc
     integer :: i, u
     real(p_) :: s, q2
-!!$     do j=1,nrad
-!!$        write(*,*) j,xgrid(j),minor_r_radcor(xgrid(j)),r_mag_surf0(1,j)-r_axis,&
-!!$             & minor_r_prime(xgrid(j))
-!!$     enddo
+
     open(newunit=u,file="q2.txt")
     do j = 1, nrad
        s = 0
@@ -1099,7 +978,7 @@ contains
           s = s + g_func(GSpsi_array(j))/(grad_psi(i,j)*(psi_lcfs-psi_axis)*r_mc(i,j))*dl_mc(i,j)
        enddo
        q2 = s/twopi
-       write(u,'(20(ES16.4E2))') pfn(j), minor_r_radcor(pfn(j)), q2, qrad(j)
+       write(u,'(20(ES16.4E2))') pfn(j), minor_r_radcor(pfn(j)), q2, qxfunc(pfn(j)), qfunc(pfn(j))
     enddo
     close(u)
   end subroutine diagnostic2
@@ -1109,11 +988,11 @@ end subroutine calculate_metric
 
 subroutine calculate_gradients_of_psi_and_theta()
   use constants, only: p_, zero, one, two
-  use magnetic_coordinates, only: m=>mpol, n=>nrad, r=>r_mc, z=>z_mc, dtheta, dradcor, xgrid, zgrid, &
-       & jacobian, abs_jacobian, jacobian_av, & !as output
+  use magnetic_coordinates, only: m=>mpol, n=>nrad, r=>r_mc, z=>z_mc, mpar,  dtheta, dradcor, xgrid, zgrid, &
+       & jacobian, abs_jacobian, jacobian_av, jacobian_av2, & !as output
        & rth, zth, rpsi, zpsi, grad_psi, grad_theta, grad_psi_dot_grad_theta, & !as output
        & grad_psi_r, grad_psi_z, grad_theta_r, grad_theta_z, lapx !as output
-  use domain_decomposition, only: myid
+  use domain_decomposition, only: myid, multi_eq_cells
   use splines, only: spline3ders
   use math, only: one_dimensional_derivative
   !use magnetic_field, only: minor_r_prime, minor_r_radcor
@@ -1124,7 +1003,7 @@ subroutine calculate_gradients_of_psi_and_theta()
 
   allocate(jacobian(m,n))
   allocate(abs_jacobian(m,n))
-  allocate(jacobian_av(n))
+  allocate(jacobian_av(n), jacobian_av2(n))
   allocate(grad_psi(m,n))
   allocate(grad_theta(m,n))
   allocate(grad_psi_dot_grad_theta(m,n))
@@ -1153,7 +1032,8 @@ subroutine calculate_gradients_of_psi_and_theta()
   grad_theta_z = -r/jacobian*rpsi
 
   do j = 1, n
-     jacobian_av(j) = sum(abs_jacobian(1:m-1,j))/(m-1) !uniform theta grid is assumed
+     jacobian_av(j) = sum(abs_jacobian(1:m-1, j))/(m-1) ! On poloidal grid for equilibrium quantities
+     jacobian_av2(j) = sum(abs_jacobian(1:m-1:multi_eq_cells, j))/mpar ! On poloidal grid for perturbations
   enddo
 
   allocate(a(m,n), apsi(m,n))

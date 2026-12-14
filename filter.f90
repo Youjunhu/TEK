@@ -6,7 +6,7 @@ contains
   subroutine surface_average_of_n0(s, nx)
     ! Retain only the magnetic surface average of n=0 harmonic
     use constants, only: p_, twopi
-    use magnetic_coordinates, only: nrad, nz => mpar, jacobian_av, abs_jacobian
+    use magnetic_coordinates, only: nrad, nz => mpar, jacobian_av2, abs_jacobian
     use domain_decomposition, only: tube_comm, ipol_eq, dtheta2
     use mpi
     implicit none
@@ -19,7 +19,8 @@ contains
     call mpi_allgather(my_sz(:), nx, MPI_real8, sz, nx, MPI_real8, tube_comm, ierr)
 
     do j = 1, nx
-       sx(j) = sum(sz(j,:))*dtheta2/(jacobian_av(j+1)*twopi)
+       !sx(j) = sum(sz(j,:))*dtheta2/(jacobian_av(j+1)*twopi)
+       sx(j) = sum(sz(j,:))*dtheta2/(jacobian_av2(j+1)*twopi)
     enddo
 
     s(:) = sx(:) !store the result in the complex array.

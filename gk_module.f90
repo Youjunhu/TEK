@@ -6,7 +6,6 @@ module gk_module
   integer :: nsm !total number of species, get its value from the input namelist
   integer :: nmmax !maximal number of markers in a processor
   integer, allocatable ::  nm_gk(:) !actual number of markers in a processor, fluctuates with time
-  integer, allocatable :: total_nm_gk(:)  !total number of markers (in all the processors) for a species
   integer, allocatable :: gk_spatial_loading_scheme(:), gk_velocity_loading_scheme(:)
   integer, allocatable :: gk_nonlinear(:)
   real(p_), allocatable :: mass_gk(:), charge_gk(:), charge_sign_gk(:)
@@ -42,6 +41,7 @@ contains
     real(p_), allocatable ::  omega_gk_axis(:), rho_gk(:)
     character(100) :: density_file(nsm), density_radcor(nsm), temperature_file(nsm), temperature_radcor(nsm)
     real(p_) :: density_unit(nsm), temperature_unit(nsm), pfn0
+
     character(len=100) :: format1
     integer, allocatable  :: nm_gk_per_cell(:)
     namelist/gk_nmlt/ mass_gk, charge_gk, gk_flr, nm_gk_per_cell, density_file, density_unit, &
@@ -54,7 +54,6 @@ contains
     allocate(omega_gk_axis(nsm), dtao_gk(nsm), vn_gk(nsm))
     allocate(rho_gk(nsm))
     allocate(nm_gk_per_cell(nsm))
-    allocate(total_nm_gk(nsm))
     allocate(nm_gk(nsm))
     allocate(gk_flr(nsm))
     allocate(gk_nonlinear(nsm))
@@ -71,13 +70,13 @@ contains
     vn_gk(:) = ln/(twopi/(bn*abs(charge_gk(:))/mass_gk(:)))
     omega_gk_axis=abs(baxis*charge_gk)/mass_gk
 
-    total_nm_gk(:) = nm_gk_per_cell(:) * nrad * mpar * mtor
-    nm_gk(:) = total_nm_gk(:)/numprocs !the number of markers initially loaded per processor
-    !Later, nm_gk will be set to the actual number of markers per proc 
-    !the value of which will be differnt for differnt processors and at differnt time
+    nm_gk(:) = int(nm_gk_per_cell(:) * nrad * mpar * mtor/numprocs) !the number of markers initially loaded per processor
+    ! nm_gk(ns) is initially equal among all the processors.
+    ! After domain decomposition, nm_gk is set to the actual number of markers per proc,
+    ! and the value is differnt for differnt processors and at differnt time
 
     !marker number in one process fluctuates with time, so choose a large number (fixed) to be safe
-    nmmax = int((maxval(total_nm_gk)/numprocs)*2.5) 
+    nmmax = int(maxval(nm_gk)*2.0) 
 
     allocate(xgc(nmmax, nsm)) 
     allocate(zgc(nmmax,nsm))
@@ -100,7 +99,7 @@ contains
     allocate(y_ring(gyro_npt, nmmax, nsm))
     allocate(z_ring(gyro_npt, nmmax, nsm))
     allocate(lost_gc(nmmax,nsm))
-    if(myid.eq.0) write(*,*) 'marker number of each gk species=',total_nm_gk
+    if(myid==0) write(*,*) 'Marker number of each gk species=', nm_gk(:)*numprocs
 
     call initialize_gk_radial_profiles(nsm, density_file, density_unit, density_radcor, &
          &   temperature_file, temperature_unit, temperature_radcor)

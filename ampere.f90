@@ -2,6 +2,7 @@ module ampere
   use constants, only: p_
   implicit none
   complex(p_), allocatable :: mAmpere(:,:,:) !coefficient matrix for parallel Ampere's law
+  complex(p_), allocatable :: mLaplacian(:,:,:) 
   integer, allocatable :: ipiv(:,:)
 
 contains
@@ -22,6 +23,7 @@ contains
 
     nx = nrad - 1
     allocate(mAmpere(nx-1,nx-1,0:nh_max))
+    allocate(mLaplacian(nx-1,nx-1,0:nh_max))
     allocate(ipiv(nx-1,0:nh_max))
 
     do ns = 1, nsm
@@ -55,11 +57,12 @@ contains
                 part2 = -ii*n*twopi/ly*(m*pi/lx)*c3 !- c4*m*pi/lx
                 s = s + sin(jp*m*pi/nx) * (part1*sin(j*m*pi/nx) + part2*cos(j*m*pi/nx))
              enddo
-             mAmpere(j,jp,n) = s*two/nx  
+             mLaplacian(j,jp,n) = s*two/nx  
           enddo
        enddo
     enddo
 
+    mAmpere = mLaplacian
     do j = 1, nx-1
        mAmpere(j,j,:) = mAmpere(j,j,:) - skin(j)
     enddo
@@ -90,10 +93,10 @@ contains
     real(p_), intent(in) :: apara_s(:,:,:)
     real(p_), intent(out), dimension(:,:,:) :: apara_h, apara, ax, ay, az, ahx, ahy, ahz
     complex(p_), intent(out) :: apara_dft(0:m-1, n-2)
-    real(p_) :: jpar(m,n), lap_As(m,n)
-    real(p_) :: rhs(m, n-2) !, residual(m, n-2)
+    real(p_) :: jpar(m,n) !, lap_As(m,n)
+    real(p_) :: rhs(m, n-2)
     complex(p_) :: rhs_dft(0:m-1, n-2), ah_dft(0:m-1, n-2)
-    complex(p_) :: lap_As_dft(m, n), ax_dft(0:m-1, n-2),  ahx_dft(0:m-1, n-2)
+    complex(p_) :: As_dft(0:m-1, n-2)
     real(p_) :: debye_sq
     integer :: kn, i, j, jeq
 
@@ -104,10 +107,16 @@ contains
        jpar(:,j)  = jpar(:,j)*(w_unit/dvol(j)/nu)
     enddo
 
-    call laplacian(apara_s(:,:,1), lap_As)
-    rhs(:,:) = lap_As(:, 2:n-1) + jpar(:, 2:n-1)/debye_sq*(vu/c)**2
+    !call laplacian(apara_s(:,:,1), lap_As)
+    !rhs(:,:) = lap_As(:, 2:n-1) + jpar(:, 2:n-1)/debye_sq*(vu/c)**2
+    rhs(:,:) = jpar(:, 2:n-1)/debye_sq*(vu/c)**2
 
-    call oned_DFT_parallel_version(rhs, rhs_dft, m, n-2) !calculating DFT along the first dimension
+    call oned_DFT_parallel_version(rhs, rhs_dft, m, n-2) ! DFT along the first dimension
+    call oned_DFT_parallel_version(apara_s(:, 2:n-1, 1), As_dft, m, n-2)
+
+    do kn = nh_min, nh_max
+       rhs_dft(kn,:) = rhs_dft(kn,:) - matmul(mLaplacian(:,:,kn), As_dft(kn,:))
+    enddo
 
     ! do kn = nh_min, nh_max
     !    call mfilter_for_each_n(rhs_dft(kn,:), n-2, kn)
@@ -121,7 +130,7 @@ contains
     do kn = 1, nh_max ! negative toroidal mode number
        ah_dft(m-kn,:) = conjg(ah_dft(kn,:)) 
     enddo
-    
+
     if(mfilter .eqv. .true.) then
        do kn = max(1, nh_min), nh_max
           call mfilter_for_each_n(ah_dft(kn,:), n-2, kn)
@@ -132,7 +141,7 @@ contains
     enddo
 
     !if(nh_min == 0) call mfilter_for_n0(ah_dft(0,:), n-2)
-    if(nh_min == 0) call surface_average_of_n0(ah_dft(0, :), n-2)
+    !if(nh_min == 0) call surface_average_of_n0(ah_dft(0, :), n-2)
 
     call oned_backward_DFT_parallel_version(ah_dft, apara_h(:, 2:n-1, 1), m, n-2)
     apara_h(:, 1, 1) = 0 ! boundary condition
@@ -148,7 +157,7 @@ contains
 
     apara = apara_h + apara_s
     call oned_DFT_parallel_version(apara(:, 2:n-1, 1), apara_dft, m, n-2) !DFT along the first dimension
-    
+
     if(mfilter .eqv. .true.) then
        do kn = max(1, nh_min), nh_max
           call mfilter_for_each_n(apara_dft(kn,:), n-2, kn)
@@ -159,7 +168,7 @@ contains
     enddo
 
     !if(nh_min == 0) call mfilter_for_n0(apara_dft(0,:), n-2)
-    if(nh_min == 0) call surface_average_of_n0(apara_dft(0, :), n-2)
+    !if(nh_min == 0) call surface_average_of_n0(apara_dft(0, :), n-2)
 
     call oned_backward_DFT_parallel_version(apara_dft, apara(:, 2:n-1, 1), m, n-2)
     call update_scalar_at_right_boundary(apara)
@@ -232,8 +241,8 @@ contains
        enddo
     enddo
     !Apar resplit
-    !apara_s = apara_s + apara_h !collect apara_h into apara_s, wrong because this does not take into account that apara can be filtered
-    apara_s = apara ! collect apara_h into apara_s
+    apara_s = apara_s + apara_h !collect apara_h into apara_s; this does not take into account that apara can be filtered
+    !apara_s = apara ! collect apara_h into apara_s
     apara_h = 0
     ahx = 0
     ahy = 0
@@ -263,8 +272,8 @@ contains
        jeq = j
        out(:,j) = grad_psi  (ipol_eq, jeq)**2*apara_xx(:,j)  &
             &   + grad_alpha(ipol_eq, jeq)**2*apara_yy(:,j)  &
-            &   + 2*grad_psi_dot_grad_alpha(ipol_eq, jeq)*apara_xy(:,j) !&
-            !&   + lapx(ipol_eq, jeq)* apara_x(:,j) + lapy(ipol_eq, jeq)* apara_y(:,j)
+            &   + 2*grad_psi_dot_grad_alpha(ipol_eq, jeq)*apara_xy(:,j) &
+            &   + lapx(ipol_eq, jeq)* apara_x(:,j) + lapy(ipol_eq, jeq)* apara_y(:,j)
 
     enddo
   end subroutine laplacian

@@ -28,8 +28,8 @@ subroutine read_and_process_equilibrium()
   allocate(tfn_npsi(npsi))
   allocate(pfn_npsi(npsi))
 
-  call calculate_tfn(npsi,psi_1d,qpsi,tfn_npsi)
-  pfn_npsi=(psi_1d-psi_1d(1))/(psi_1d(npsi)-psi_1d(1))
+  call calculate_tfn(npsi, psi_1d, qpsi, tfn_npsi)
+  pfn_npsi = (psi_1d-psi_1d(1))/(psi_1d(npsi)-psi_1d(1))
 
   if(myid==0) then
      open(newunit=u,file='q1.txt')
@@ -358,7 +358,7 @@ subroutine calculate_tfn(npsi,psi_1d,qpsi,tfn_npsi)
   if(myid==0) then
      open(newunit=u,file='pf_tf.txt')
      do j=1,npsi
-        write(u,*) psi_1d(j),tf_npsi(j)
+        write(u,*) psi_1d(j), tf_npsi(j)
      enddo
      close(u)
   endif
@@ -711,26 +711,6 @@ contains
     real(p_), intent(in):: psival
     call linear_1d_interpolate(npsi,psi_1d,fprime,psival,f)  
   end function gprime
-
-  pure  real(p_) function qfunc(pfn) result(f) !safety factor, with correct sign
-    use constants, only: p_
-    use radial_module, only: npsi, pfn_npsi, q_with_sign
-    use interpolate_module, only: linear_1d_interpolate
-    implicit none
-    real(p_), intent(in) :: pfn
-    
-    call linear_1d_interpolate(npsi, pfn_npsi, q_with_sign, pfn, f)  
-  end function qfunc
-
-  pure real(p_) function qfunc0(psival) result(f) !safety factor
-    !not used in computing the orbits, only used to do analytical estimation of some quantities, such as bounce frequency
-    use constants,only:p_
-    use radial_module,only:npsi,psi_1d,qpsi
-    use interpolate_module,only: linear_1d_interpolate
-    implicit none
-    real(p_), intent(in):: psival
-    call linear_1d_interpolate(npsi,psi_1d,qpsi,psival,f)  
-  end function qfunc0
 
 
   pure real(p_) function radcor_as_func_of_pfn(pfn) result (z)
