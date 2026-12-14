@@ -1,0 +1,1563 @@
+\documentclass{llncs}
+\usepackage[english]{babel}
+\usepackage{geometry,amsmath,graphicx,xcolor}
+\geometry{letterpaper}
+
+%%%%%%%%%% Start TeXmacs macros
+\newcommand{\nobracket}{}
+\newcommand{\tmcolor}[2]{{\color{#1}{#2}}}
+\newcommand{\tmmathbf}[1]{\ensuremath{\boldsymbol{#1}}}
+\newcommand{\tmop}[1]{\ensuremath{\operatorname{#1}}}
+\newcommand{\tmtextit}[1]{\text{{\itshape{#1}}}}
+\newcommand{\tmtexttt}[1]{\text{{\ttfamily{#1}}}}
+%%%%%%%%%% End TeXmacs macros
+
+\begin{document}
+
+\title{Linear and nonlinear benchmark of gyrokinetic simulation of energetic
+particle driven toroidal Alfven eigenmodes in ITPA TAE benchmark case}
+
+\author{Youjun Hu$^1$, Yang Chen$^2$, Lei Ye$^1$, Zhiyong Qiu$^1$, Youwen
+Sun$^1$\inst{1}}
+
+\institute{
+  1. Institute of Plasma Physics, Hefei Institutes of Physical Science,\\
+  Chinese Academy of Science, Hefei 230031, China\\
+  2. Department of Physics, University of Colorado, Boulder, CO 80309, USA
+}
+
+\maketitle
+
+\begin{abstract}
+  A new gyrokinetic code, \tmtexttt{TEK}, was benchmarked in simulating
+  energetic particle (EP) driven toroidal Alfven eigenmodes (TAEs) in the
+  simple tokamak configuration chosen by the ITPA-EP group for code
+  benchmarking purposes. Linear benchmark has been well established by other
+  codes, whereas nonlinear benchmark for this case is lacking. This paper
+  presents, besides the linear benchmark, nonlinear results for both
+  single-$n$ and multiple-$n$ simulations ($n$ is the toroidal mode number).
+  The nonlinear results are in good agreement with an analytical theory on
+  zonal field beat-driven by Alfven eigenmodes, partially verifying the
+  correctness of the nonlinear simulations. The saturation level and the
+  resulting EP transport are examined. This provides data for future
+  inter-code nonlinear benchmarking.
+  
+  In \tmtexttt{TEK}, all species (electrons, thermal ions, EPs) are treated on
+  the same footing using the gyrokinetic model (with electrons in the zero
+  Larmor radius limit). The electromagnetic cancellation problem is mitigated
+  by using the mixed-variable pullback method. Numerical details related to
+  electromagnetic gyrokinetic simulation are discussed.
+\end{abstract}
+
+\section{Introduction}
+
+Deuterium--tritium fusion born $\alpha$ particles and auxiliary heating
+generated energetic ions in tokamaks are required to have good confinement so
+that they provide efficient plasma heating and do not damage the machine wall.
+Meanwhile, these energetic particles (EPs) can excite a kind of
+electromagnetic perturbation called toroidal Alfven eigenmodes (TAEs)
+{\cite{cheng1986}}, which may grow to significant amplitude to impact the
+dynamics of the EPs, thus impacting their phase-space distribution, heating
+efficiency, radial transport, and loss to the wall {\cite{Heidbrink_1995}}.
+
+To benchmark the reliability of various codes in simulating linear dynamics of
+TAEs, the ITPA-EP group chose a simple circular tokamak and focused on the $n
+= 6$ TAE, where $n$ is the toroidal mode number. This benchmark practice has
+been well documented in Ref. {\cite{konies2018}}. While linear simulations are
+useful (e.g., in determining mode structures), they cannot give the mode
+amplitudes, and thus are unable to answer whether the modes will be important
+in affecting the EP dynamics. For this, we need nonlinear simulations.
+However, nonlinear benchmark for this case is lacking due to difficulties in
+benchmarking nonlinear simulations. These difficulties arise for several
+reasons (e.g. nonlinear simulations are more sensitive to details of the
+physical model). In this work, as a first step toward inter-code benchmark, we
+compare nonlinear simulations with Liu Chen's analytical theory on zonal field
+beat driven by Alfven eigenmodes {\cite{liuchen2025}}. The comparison shows
+good agreement between simulation and theory, giving us confidence in the
+correctness of the nonlinear simulations. The saturation level and the
+resulting EP transport are then examined, which indicates the TAE induces
+negligibly small EP transport in this particular case. These provide data for
+future inter-code nonlinear benchmarking.
+
+The simulations presented in this paper were performed by using a new $\delta
+f$ gyrokinetic PIC code, \tmtexttt{TEK}, in which the electromagnetic
+cancellation problem is mitigated by using the mixed-variable pullback method
+{\cite{Mishchenko2014,MISHCHENKO2019194,LU2026109959}}. Numerical details
+related to electromagnetic gyrokinetic simulation are discussed (see Appendix
+\ref{26-5-17-1}), which may be useful for those who are interested in
+developing gyrokinetic codes. \tmtexttt{TEK} has also been benchmarked with
+the \tmtexttt{GENE} code {\cite{gorler2011}} for the ITG-KBM transition in the
+DIII-D cyclone base (see Appendix \ref{26-5-17-2}), which demonstrates its
+capability of handling other electromagnetic modes (besides shear Alfven waves
+discussed here) using the same algorithm.
+
+\section{Equilibrium magnetic configuration and species profiles used in
+ITPA-EP TAE benchmarking}
+
+The simple configuration chosen by the ITPA-EP group for code benchmarking
+purpose is a circular tokamak with the magnetic surfaces given by
+\begin{equation}
+  \label{26-7-10-3} \begin{array}{c}
+    R (r, \theta) = R_0 + r \cos \theta,\\
+    Z (r, \theta) = r \sin \theta,
+  \end{array}
+\end{equation}
+where $(R, \phi, Z)$ are the right-handed cylindrical coordinates, $(r,
+\theta)$ are the minor radius and poloidal angle, with $\theta$ in the range
+$[- \pi : \pi)$ and $r$ in the range $[0 : a)$, where $a = 1 m$ is the minor
+radius of the boundary magnetic surface. $R_0 = 10 m$ is the major radius of
+the magnetic axis. Other quantities required to fully specify the
+configuration are given in Table \ref{26-3-30-1}.
+
+\begin{table}[h]
+  \begin{tabular}{|c|c|}
+    \hline
+    $q (r)$ & $g (r) \equiv B_{\phi} R$\\
+    \hline
+    $1.71 + 0.16 (r / a)^2$ & $30 Tm$\\
+    \hline
+  \end{tabular}
+  \caption{\label{26-3-30-1}Here $B_{\phi}$ is the toroidal component of the
+  magnetic field. The toroidal field function $g (r)$ is assumed to be a
+  radial constant. $q (r)$ is the safety factor defined by $q = (2 \pi)^{- 1}
+  \int_0^{2 \pi} \mathbf{B} \cdot \nabla \phi / (\mathbf{B} \cdot \nabla
+  \theta) d \theta$.}
+\end{table}
+
+Using the above information, the poloidal magnetic flux can be calculated as
+\[ \Psi_p (r) = \Psi_p (0) + \int_0^r \frac{1}{q (r)}  \frac{2 \pi g
+   r}{\sqrt{R_0^2 - r^2}} d r, \]
+and the toroidal magnetic flux
+\[ \Psi_t (r) = 2 \pi g \left( \sqrt{R_0^2} - \sqrt{R_0^2 - r^2} \right) . \]
+Then the magnetic field is written as
+\begin{eqnarray*}
+  \mathbf{B}_0 & = & \frac{1}{2 \pi} \nabla \Psi_p \times \nabla \phi + g
+  \nabla \phi\\
+  & = & \nabla r \times \nabla \phi \frac{1}{q (r)}  \frac{g r}{\sqrt{R_0^2 -
+  r^2}} + g \nabla \phi
+\end{eqnarray*}
+In this setup, the toroidal plasma current $I_{\phi} < 0$ and toroidal
+magnetic field $B_{\phi} > 0$. Specifically, the toroidal plasma current
+$I_{\phi}$ within the boundary surface ($r = 1 m$) is $- 810 \tmop{kA}$, and
+$B_{\phi}$ at the magnetic axis is $+ 3 \tmop{Tesla}$.
+
+Define
+\begin{equation}
+  \rho_t = \sqrt{\frac{\Psi_t (r)}{\Psi_t (a)}} = \sqrt{\frac{R_0 -
+  \sqrt{R_0^2 - r^2}}{R_0 - \sqrt{R_0^2 - a^2}}},
+\end{equation}
+which is the square root of the normalized toroidal magnetic flux. We will use
+$\rho_t$ as the radial coordinate (rather than $r / a$) when presenting the
+simulation results. In the limit of $r / a \rightarrow 0$, then $\rho_t = r /
+a$. In the general case, the expression of $r$ in terms of $\rho_t$ can be
+solved from Eq. (1), yielding $r = \sqrt{R_0^2 - \left[ R_0 - \rho_t^2 \left(
+R_0 - \sqrt{R_0^2 - a^2} \right) \right]^2}$.
+
+\
+
+The poloidal flux data ($\Psi = \Psi_p / 2 \pi$, i.e., poloidal flux per rad)
+are written as a numerical G-EQDSK file, which is then read in by
+\tmtexttt{TEK}. This enables us to avoid using any analytical formulas for the
+magnetic field. I.e., we treat this analytical configuration as a general
+numerical one.
+
+The plasma consists of three species: electrons, thermal ions (protons), and
+EPs (Deuterons). All the three species have Maxwellian velocity distributions.
+The temperatures of the 3 species are radially uniform. The thermal ion
+density is also radially uniform ($n_i = 2 \times 10^{19} m^{- 3}$). The EP
+density is radially nonuniform with a profile given by an analytical formula
+(see Table \ref{26-3-30-2}). The electron density is set to satisfy the charge
+neutrality: $n_e = n_i + n_{\tmop{EP}}$. \tmtexttt{TEK} simulations indicate
+the TAE frequency is sensitive to whether the charge neutrality is satisfied.
+If we ignore the charge neutrality and use $n_e = n_i = 2 \times 10^{19} m^{-
+3}$ (corresponding to only 1\% decrease of $n_e$ relative to the charge
+neutrality case), then the TAE frequency will change by 10\%. Detailed results
+are given in Sec. \ref{26-7-10-1}.
+
+To avoid ambiguity, the parameters for the 3 species are listed in Table
+\ref{26-3-30-2}.
+
+\
+
+\begin{table}[h]
+  \begin{tabular}{|c|c|c|c|}
+    \hline
+    & Thermal ion: Proton & EP: Deuteron & Electron\\
+    \hline
+    Mass (kg) & $1.67355 \times 10^{- 27}$ & $3.34358 \times 10^{- 27}$ &
+    $9.10938 \times 10^{- 31}$\\
+    \hline
+    Charge (e) & +1 & +1 & -1\\
+    \hline
+    Temperature (keV) & 1 & 400 & 1\\
+    \hline
+    Number density $(m^{- 3})$ & $2 \times 10^{19}$ & $n_0 c_3 \exp \left[ -
+    \frac{c_2}{c_1} \tanh \left( \frac{\rho_t - c_0}{c_2} \right) \right]$ &
+    $n_i + n_{\tmop{EP}}$\\
+    \hline
+  \end{tabular}
+  \caption{\label{26-3-30-2}Parameters for the 3 plasma species. The
+  parameters appearing in the EP density profile are given by $n_0 = 1.44131
+  \times 10^{17}$, \ $c_0 = 0.49123$, $c_1 = 0.298228$, $c_2 = 0.198739$, and
+  $c_3 = 0.521298$. All the parameters are the same as in Ref.
+  {\cite{konies2018}}.}
+\end{table}
+
+For the linear simulations, we scan the EP temperature (from $100 \tmop{keV}$
+to $800 \tmop{keV}$) to examine the dependence of TAE frequency and growth
+rate on it. For the nonlinear simulations, we consider only the case of the EP
+temperature being $400 \tmop{keV}$ (the baseline case). All the 3 species
+(electrons, thermal ions, EPs) are treated on the same footing using the
+gyrokinetic model (with electrons in the zero Larmor radius limit). The finite
+Larmor radius (FLR) effect is always kept for species other than electrons
+(namely thermal ions and EPs) in this paper.
+
+\section{Linear simulations}\label{26-7-10-1}
+
+In this section, we focus on linear simulations of $n = 6$ TAE, and examine
+its mode structure, frequency, and growth rate.
+
+First we consider the base-line case (where the EP temperature is $400
+\tmop{keV}$). Figure \ref{26-7-8-e1} upper panel plots a snapshot of $\delta
+\Phi$ and $\delta A_{\parallel}$ in a poloidal plane, where $\delta \Phi$ is
+the scalar potential perturbation, and $\delta A_{\parallel}$ is the parallel
+vector potential perturbation. In this paper, $\delta \Phi$ is normalized by
+$T_u / e$, and $\delta A_{\parallel}$ is normalized by $T_u / (e v_u)$, where
+$e$ is the elementary charge, $T_u = 1 \tmop{keV}$, and $v_u = 1.5237 \times
+10^7 m / s$.
+
+\begin{figure}[h]
+  \
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6b/poloidal_plane_t020001Phi_nneq0.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6b/poloidal_plane_t020001Apara_nneq0.png}}
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6d/poloidal_plane_t020001_nh001Phi.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6d/poloidal_plane_t020001_nh001Apara.png}}
+  \caption{\label{26-7-8-e1}Upper panel: Snapshot of $\delta \Phi$ and $\delta
+  A_{\parallel}$ in $\phi = 0$ poloidal plane. Lower panel: Amplitude of the
+  $n = 6$ toroidal harmonic. The dashed lines indicate the radial
+  computational boundaries. Here $\delta \Phi_n$ is defined by the Fourier
+  expansion $\delta \Phi (\phi) = \sum_{n = - \infty}^{n = + \infty} \delta
+  \Phi_n \exp (i n \phi)$, and similar definition for $\delta A_{\parallel
+  n}$. One physical mode is composed of two harmonics of $n = + 6$ and $n = -
+  6$ in basis functions $\exp (i n \phi)$. Summing these two harmonics gives
+  the physical $n = 6$ mode, whose amplitude is twice $| \delta \Phi_n |$.}
+\end{figure}
+
+Figure \ref{26-7-8-e1} lower panel plots the amplitudes of the $n = 6$
+toroidal harmonics of $\delta \Phi$ and $\delta A_{\parallel}$. The results
+show that the amplitudes are not poloidally symmetric. This poloidal asymmetry
+is a typical feature of TAEs. A TAE consists of two adjacent poloidal
+harmonics: say $m$ and $m + 1$, where $m$ is the poloidal mode number. The
+superposition of the two harmonics implies that: if they interfere with each
+other constructively at one poloidal angle, then after $\pi$ poloidal angle
+variation they will interfere destructively. The results in Fig.
+\ref{26-7-8-e1} indicate that for $\delta \Phi$ the region of interfering
+constructively is near the low-field-side (ballooning structure), and for
+$\delta A_{\parallel}$ the region is near the high-field-side (anti-ballooning
+structure).
+
+To see the poloidal ballooning structure more clearly, Fig. \ref{26-7-11-1}
+plots a 1D snapshot of $\delta \Phi$ and $\delta A_{\parallel}$ along the
+poloidal direction for a fixed radial location ($\rho_t = 0.5$). Also plotted
+are the amplitudes, which form the envelope of the instantaneous values.
+(Figure \ref{26-7-11-1} is just a 1D cross section of Fig. \ref{26-7-8-e1}
+taken at $\rho_t = 0.5$.) The shape of the envelope remains the same
+(magnitude grows) during the TAE linear growth, indicating the poloidal group
+velocity is zero.
+
+\begin{figure}[h]
+  \
+  
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6b/envolop_phi.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6b/envolop_apara.png}}
+  \caption{\label{26-7-11-1}Snapshot of $\delta \Phi$ and $\delta
+  A_{\parallel}$ along the poloidal direction for a fixed radial location
+  ($\rho_t = 0.5$). The black lines are the amplitudes, $2 | \delta \Phi_n |$
+  and $2 | \delta A_{\parallel n} |$. Here $\theta = 0$ corresponds to the
+  low-field-side, and $\theta = \pm \pi$ the high-field side.}
+\end{figure}
+
+The poloidal phase velocity is in the anti-clockwise direction (viewed along
+$\nabla \phi$). This is identical to the ion diamagnetic drift direction
+(i.e., $\mathbf{B} \times \nabla p$). The toroidal phase velocity direction is
+along $- \nabla \phi$, which is the toroidal plasma current direction. These
+results agree with the general rules about the phase velocity of TAEs excited
+by fast ions {\cite{todo2012}}: poloidally along the ion diamagnetic drift and
+toroidally in the plasma current direction (co-current). If one wants to
+express the phase velocity direction in terms of a spatiotemporal phase, e.g.
+$\omega t - m' \theta + n \phi$ with $\omega > 0$, then the above direction
+corresponds to $m' > 0$ and $n > 0$.
+
+Decomposing the 2D snapshot into poloidal harmonics at each radial location,
+we get the radial structure of various poloidal harmonics. Figure
+\ref{26-3-31-1} plots the amplitude of the $m = 9, 10, 11, 12$ harmonics. All
+other harmonics that are not plotted here are negligibly small. The results
+indicate that two adjacent harmonics, namely $m = 10$ and $m = 11$, are
+dominant over other harmonics. This is consistent with what we expect from a
+TAE mode. Figure \ref{26-3-31-1} agrees with simulations performed by
+\tmtexttt{TRIMEG-GKX} code: Figure 5 in Ref. {\cite{Lu_2023}}.
+
+\begin{figure}[h]
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6b/poloidal_plane_t020001Phi_nneq01d_mharmonics2.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6b/poloidal_plane_t020001Apara_nneq01d_mharmonics2.png}}
+  \caption{\label{26-3-31-1}Radial profiles of amplitudes of $m = 9, 10, 11,
+  12$ poloidal harmonics. Left panel is for $\delta \Phi$, and the right panel
+  is for $\delta A_{\parallel}$. Here $\delta \Phi_m$ is defined by $\delta
+  \Phi (\theta) = \sum_{m = - \infty}^{m = + \infty} \delta \Phi_m \exp (i m
+  \theta)$, and similar definition for $\delta A_{\parallel m}$.}
+\end{figure}
+
+Meanwhile, it is important to note that the relative amplitude shape among
+poloidal harmonics depends on the definition of the poloidal angle. The
+poloidal angle $\theta$ that appears in Eq. (\ref{26-7-10-3}) is the usual
+geometric poloidal angle, and is what is used in decomposing the mode into
+poloidal harmonics in Fig. \ref{26-3-31-1}. Another often used poloidal angle
+is the straight-field-line poloidal angle $\theta_f$, which for the simple
+configuration discussed here is related to $\theta$ by{\cite{gorler2016}}
+\begin{equation}
+  \theta_f = 2 \arctan \left( \frac{(R_0 - r)}{\sqrt{R_0^2 - r^2}} \tan \left(
+  \frac{\theta}{2} \right) \right) .
+\end{equation}
+Use this angle to do the poloidal harmonics decomposition, then the amplitude
+shape will be different from that in Fig. \ref{26-3-31-1}. The results are
+shown in Fig. \ref{26-7-8-e3}. In this case, the two dominant harmonics are
+almost of the same amplitude, which is closer to the ideal picture of TAEs. So
+we need to make sure we are using the same poloidal angle when we compare
+simulations between different codes. Otherwise, a coordinate transform is
+needed before comparing.
+
+\begin{figure}[h]
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6f/poloidal_plane_t020001Phi_nneq01d_mharmonics.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6f/poloidal_plane_t020001Apara_nneq01d_mharmonics.png}}
+  \caption{\label{26-7-8-e3}Radial profiles of amplitudes of poloidal
+  harmonics using the straight-field-line $\theta_f$. Left panel is for
+  $\delta \Phi$, and the right panel is for $\delta A_{\parallel}$.}
+\end{figure}
+
+Comparing \tmtexttt{TEK} simulations with simulations presented in K{\"o}nies'
+benchmarking paper {\cite{konies2018}}, we found some simulations (e.g.,
+\tmtexttt{LIGKA}{\cite{LIGKA2007}}, \tmtexttt{MEGA}{\cite{todo1998}},
+\tmtexttt{CAS3D}{\cite{CAS3D2008}}, \tmtexttt{CKA}, \tmtexttt{AE3D},
+\tmtexttt{CASTOR}) agree with Fig. \ref{26-7-8-e3}, while other simulations
+(e.g. \tmtexttt{ORB5}{\cite{orb5_lanti}}, \tmtexttt{HMGC}{\cite{hmgc1995}},
+\tmtexttt{EUTERPE{\cite{Mishchenko_2015}}},
+\tmtexttt{GYGLES{\cite{GYGLES2009}}}) agree with Fig. \ref{26-3-31-1}. So by
+inference we know the former codes used the straight-field-line poloidal
+angle, while the latter used the usual geometric poloidal angle (this refers
+to the poloidal angle used in visualizing the poloidal harmonics; the poloidal
+angle used in simulations can differ from this). In the rest of this paper,
+all poloidal harmonics decompositions by default use the straight-field-line
+poloidal angle $\theta_f$.
+
+Figure \ref{26-7-8-e4} plots the frequency spectrum of $\delta \Phi$ and
+$\delta A_{\parallel}$ on the low field side (i.e., $\theta = 0$). The results
+show that $\delta \Phi$ spectrum is well-localized in the TAE gap, both in the
+radial range and frequency range. The hot spot appears around $\rho_t \approx
+0.5$ and $\omega \approx 425 \tmop{kHz} \cdot \tmop{rad}$. Meanwhile we note
+that $\delta A_{\parallel}$ spectrum shifts slightly away from $\rho_t \approx
+0.5$, with the central angular frequency being still $425 \tmop{kHz} \cdot
+\tmop{rad}$.
+
+\begin{figure}[h]
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6/phi.txt.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6/apara.txt.png}}
+  
+  \
+  \caption{\label{26-7-8-e4}Angular frequency spectrum of $\delta \Phi
+  (\rho_t, \theta, \phi)$ (left panel) and $\delta A_{\parallel} (\rho_t,
+  \theta, \phi)$ (right panel) at $(\theta = 0, \phi = 0)$. The gray dots are
+  $n = 6$ MHD toroidal Alfven continua calculated by using the GTAW
+  code{\cite{hu2014}} in the slow-sound approximation.}
+\end{figure}
+
+To show more details of the TAE gap, Fig. \ref{25-11-4-p1} plots the \ $n = 6$
+toroidal Alfven continuum along with two cylindrical Alfven continua ($m = 10$
+and $m = 11$). This indicates the gap is formed by the coupling between $m =
+10$ and $m = 11$ harmonics, as is confirmed by the crossing of the two
+cylindrical continua at the gap center. Considering that the dominant poloidal
+harmonics identified above are $m = 10$ and $m = 11$, and the radial location
+and frequency is well localized in the TAE gap, we can conclude that the mode
+found in the simulation is indeed a TAE.
+
+\begin{figure}[h]
+  \resizebox{0.5\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig3/p.png}}
+  \caption{\label{25-11-4-p1}$n = 6$ toroidal and cylindrical Alfven continua
+  . The dashed line indicates the angular frequency and half-height radial
+  width of the mode found in the simulation. The intersect of $m = 11$
+  cylindrical continua with the horizontal axis is the resonant surface for $m
+  = 11$ harmonic. The $m = 10$ harmonic does not have a resonant surface in
+  the plasma.}
+\end{figure}
+
+As is mentioned above, \tmtexttt{TEK} simulations indicate the TAE frequency
+is sensitive to the electron density profile. If we ignore the charge
+neutrality, and use a constant electron density profile, $n_e = n_i = 2 \times
+10^{19} m^{- 3}$, then the frequency spectrum is given by Fig. \ref{26-7-7-1},
+which shows that the central $\omega$ is $376 \tmop{kHz} \cdot \tmop{rad}$,
+about 12\% reduction relative to the value $\omega = 425 \tmop{kHz} \cdot
+\tmop{rad}$ given by Fig. \ref{26-7-8-e4}. The frequency is now below the TAE
+gap tip, seemingly suggesting it is a continuum mode. But the mode structure
+(not shown) is similar to that shown above, indicating it is still a TAE.
+
+\begin{figure}[h]
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6c/phi.txt.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6c/apara.txt.png}}
+  
+  \
+  \caption{\label{26-7-7-1}The same as Fig. \ref{26-7-8-e4} except that the
+  electron density is changed to be uniform with $n_e = 2 \times 10^{19} m^{-
+  3}$.}
+\end{figure}
+
+Next, we scan the EP temperature to examine the dependence of the TAE
+frequency and growth rate on it (we go back to using the electron density
+satisfying the charge neutrality). The results are plotted in Fig.
+\ref{26-4-31-p1}, and are compared with two gyrokinetic codes:
+\tmtexttt{ORB5}{\cite{orb5_lanti}} and
+\tmtexttt{EUTERPE}{\cite{Mishchenko_2015}}. The results show that
+\tmtexttt{TEK} results are in reasonable agreement with them. The FLR effect
+was included in all the 3 gyrokinetic codes. For \tmtexttt{TEK} simulations,
+we show two cases: with particle refill and without it. Here refill is a
+numerical scheme where the weights of those markers touching the radial
+computational boundary are set to zero and the markers are re-inserted at the
+mirror (to the midplane) poloidal location, while in the no-refill scheme
+particles touching the radial boundary are lost and not longer considered. The
+two schemes give similar TAE frequency but significantly different growth
+rate, with the refill scheme giving a growth rate about 20\% higher.
+
+\begin{figure}[h]
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig8c/compare.png}}
+  
+  \
+  \caption{\label{26-4-31-p1}Dependence of the $n = 6$ TAE growth rate
+  $\gamma$ and angular frequency $\omega$ on the EP temperature. Two different
+  results from \tmtexttt{TEK} simulations are shown: one using the refill
+  scheme and one without using it. As a reference, frequency calculated by two
+  eigenvalue codes (\tmtexttt{NOVA}{\cite{cheng1987}} and \tmtexttt{LIGKA}) is
+  also shown, which is independent of the EP temperature. All data other than
+  \tmtexttt{TEK} results are from Ref. {\cite{konies2018}}.}
+\end{figure}
+
+The different growth rates given by the refill and no-refill schemes affect
+the nonlinear saturation, which is discussed next. Unless stated otherwise,
+the refill scheme is used in getting the results presented in the paper.
+
+\section{Nonlinear simulation}
+
+Next, we consider nonlinear simulations. We first consider the single-$n$ $(n
+= 6)$ simulation. Then we consider the multiple-$n$ simulation that includes
+both $n = 0$ and $n = 6$ modes, and compare it with Liu Chen's analytical
+theory on zonal field beat-driven by Alfven eigenmodes{\cite{liuchen2025}}.
+
+\subsection{Single $n = 6$ simulation}
+
+In the single-$n$ simulation, we filter $\delta \Phi$ and $\delta
+A_{\parallel}$ to retain only the $n = 6$ harmonic in each time step before
+the field is used to push markers. Figure \ref{26-7-15-1} plots the time
+evolution of $\delta \Phi$ and $\delta A_{\parallel}$ on the low field side.
+Both the evolution in the full radial range and at a single radial location
+are plotted. The results show a typical pattern in which the mode first grows
+and then saturates and decays.
+
+\begin{figure}[h]
+  \resizebox{0.43\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21l/phi.txt.png}}\resizebox{0.43\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21l/apara.txt.png}}
+  
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21l/phi.txtlinear.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21l/apara.txtlinear.png}}
+  \caption{\label{26-7-15-1}Time evolution of $\delta \Phi$ and $\delta
+  A_{\parallel}$ on the low field side $(\theta = 0, \phi = 0)$. Upper panel:
+  in full radial range. Lower panel: at a single radial location (where the
+  signal has the largest instantaneous value).}
+\end{figure}
+
+Figure \ \ref{26-7-15-1b} plots the continuous wavelet transform of $\delta
+\Phi (t)$ at $\rho_t = 0.52$. The results show that the frequency chirps down
+in the nonlinear stage.
+
+\begin{figure}[h]
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21l/1d_phi.txt_cwt.png}}
+  \caption{\label{26-7-15-1b}Continuous wavelet transform of $\delta \Phi (t)$
+  at $\rho_t = 0.52$. The transform was performed by using
+  PyWavelets{\cite{Lee2019}}. The dashed lines indicate Alfven continuum
+  values at the radial location.}
+\end{figure}
+
+Figure \ref{26-7-20-1} shows the time evolution of EP heat and particle flux,
+where the particle flux is defined by
+\begin{equation}
+  Q_p = \left\langle \int \delta \mathbf{V}_D \cdot \frac{\nabla \psi}{|
+  \nabla \psi |} \delta f d^3 \mathbf{v} \right\rangle_s,
+\end{equation}
+and the heat flux is defined by
+\begin{equation}
+  Q_h = \left\langle \int \delta \mathbf{V}_D \cdot \frac{\nabla \psi}{|
+  \nabla \psi |} \left( \frac{1}{2} m_f v_{\parallel}^2 + m_f \mu B_0 \right)
+  \delta f d^3 \mathbf{v} \right\rangle_s .
+\end{equation}
+where $\langle \ldots \rangle_s$ is the magnetic surface averaging, $\delta f$
+is the EP distribution function perturbation, and the other quantities are
+defined in Appendix \ref{26-7-31-p3}.
+
+Figure \ref{26-7-20-1} shows both radially resolved and the volume averaged
+values of the flux. The results indicate that the heat flux and particle flux
+show very similar time evolution, indicating EP kinetic energies do not change
+significantly. Radially, the peak flux appears near $\rho_t = 0.5$, where the
+TAE mode is located, indicating the flux is due to the TAE perturbation. The
+peak value of the volume-averaged heat flux is about $3 \tmop{kW} / m^2$,
+which is negligibly small from a reactor perspective. After the first major
+peak, the flux drops sharply to a very low value, and then resurges, forming a
+second minor peak, and then drops again to a very low value.
+
+\begin{figure}[h]
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig5z/heat_flux_ns2.txt.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig5z/heat_flux_ns2.txt_1d.png}}
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig5z/ptcl_flux_ns2.txt.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig5z/ptcl_flux_ns2.txt_1d.png}}
+  \caption{\label{26-7-20-1}Time evolution of EP heat flux (upper panel) and
+  particle flux (low panel) in single $n = 6$ nonlinear simulation. Left panel
+  gives the radially resolved values. Right panel gives the volume averaged
+  values. The vertical dashed lines mark the time slices at which the mode
+  structures are plotted in Figs. \ref{26-7-20-2} and \ref{26-7-20-3}.}
+\end{figure}
+
+Figure \ref{26-7-28-1} compares the volume averaged EP heat flux obtained by
+using the refill and no-refill schemes. As is mentioned above, the higher
+linear growth rate given by the refill scheme affects the nonlinear
+simulations. The general observation from Fig. \ref{26-7-28-1} is that the
+nonlinear saturation is reached earlier and the saturation level is higher
+than the no-refill case. Except this difference, the time evolution is
+similar: after the first major peak, the flux drops sharply to a very low
+value, and then resurges, forming a second minor peak, and then drops again to
+a very low value.
+
+\begin{figure}[h]
+  \resizebox{0.5\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig5z3/p.png}}
+  \caption{ \label{26-7-28-1}Comparison of volume averaged EP heat flux
+  between the refill and no-refill for the single $n = 6$ simulation.}
+\end{figure}
+
+Next, let us examine snapshots of $\delta \Phi$ and $\delta A_{\parallel}$ in
+a poloidal plane, which are shown in Figure \ref{26-7-20-2}. The time slices
+selected, which are marked in Fig. \ \ref{26-7-20-1}, are roughly
+corresponding to the time when the heat flux reaches its peak ($t = 0.3343
+\tmop{ms}$), drops sharply ($t = 0.3621 \tmop{ms}$), around the second minor
+peak ($t = 0.3900 \tmop{ms}$ and $\nobracket t = 0.4178 \tmop{ms})$, and drops
+again ($t = 0.4457 \tmop{ms}$), respectively.
+
+\
+
+\begin{figure}[h]
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t024001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t024001Apara_nneq0.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t026001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t026001Apara_nneq0.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t028001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t028001Apara_nneq0.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t030001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t030001Apara_nneq0.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t032001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t032001Apara_nneq0.png}}
+  \caption{\label{26-7-20-2}Snapshots of $\delta \Phi$ and $\delta
+  A_{\parallel}$ in $\phi = 0$ poloidal plane at different time slices.}
+\end{figure}
+
+Figure \ref{26-7-20-3} plots radial profiles of amplitudes of $m = 9, 10, 11,
+12$ poloidal harmonics. The time slices correspond to those in Fig.
+\ref{26-7-20-2}.
+
+\begin{figure}[h]
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t024001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t024001Apara_nneq01d_mharmonics.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t026001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t026001Apara_nneq01d_mharmonics.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t028001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t028001Apara_nneq01d_mharmonics.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t030001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t030001Apara_nneq01d_mharmonics.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t032001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g/poloidal_plane_t032001Apara_nneq01d_mharmonics.png}}
+  \caption{\label{26-7-20-3}Radial profiles of amplitudes of $m = 9, 10, 11,
+  12$ poloidal harmonics.}
+\end{figure}
+
+\
+
+A general observation from Figs. \ref{26-7-20-2} and \ref{26-7-20-3} is that
+small radial structures appear during the nonlinear stage. As is shown in Fig.
+\ref{26-7-20-2}, large structure of the 2D mode structure breaks down into
+small ones. The 1D amplitudes of poloidal harmonics in Fig. \ref{26-7-20-3}
+show similar behavior: higher radial wavenumber structures appear. Another
+factor that has profound impact on the mode structure is that the amplitude of
+the dominant poloidal harmonics $(m = 10, 11)$ around $\rho_t = 0.5$ can
+decrease to nearly zero in the evolution, making the mode structure look as
+split in the radial direction. For the same amplitude, the finer radial
+structure here is less efficient in transporting EPs than the large one. This
+can be seen from the sharp drop in the EP heat flux when finer radial
+structure appears while the amplitude is not significantly reduced. The
+results in Figs. \ref{26-7-20-2} and \ref{26-7-20-3} also show that the
+transition between large and small radial structure is not one-way: finer
+structure can merge to form smooth one. The second minor peak in the EP flux,
+where mode structure is in a smoother state, is related to this back
+transition, which results in flux increasing.
+
+As to what mechanism is making the TAE saturate, decay, and sometimes resurge,
+we do not have an answer. The TAE dynamics are determined by its interaction
+with EPs (usually a drive to TAE), thermal ions and electrons (usually a
+damping), and other finer Alfven waves (e.g. kinetic Alfven waves) that can
+easily convert their energy to thermal ions and electrons (usually a damping
+and is called radiative damping). All these mechanisms are retained in our
+simulations (the process requiring collisions is not retained because our
+simulations are collisionless). It is not clear which damping is dominant or
+whether all of them are significant for this specific case. The EP drive can
+also change during the nonlinear stage because of the evolution of EP
+phase-space structure. Exploring the detailed physics behind this is beyond
+the scope of this paper.
+
+Next, let us examine the EP density profile evolution, which is shown in Fig.
+\ref{26-7-21-p1}. The change in the profile is so small that it is invisible
+in the profile plot. To show details, the right panel plots the difference
+between the equilibrium density profile and the instantaneous profiles.
+
+\begin{figure}[h]
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig20k/p140_340.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig20k/perturb_p140_340.png}}
+  \caption{\label{26-7-21-p1}Left panel: Fast ion density profile at various
+  time in the simulation. The change is so small that it is invisible. Right
+  panel: the difference between the equilibrium density profile and the
+  profile at $t$, $\Delta n = n (t) - n_{\tmop{EP} 0}$. The refill scheme is
+  turned off.}
+\end{figure}
+
+The results show that the density in $\rho_t < 0.5$ region is reduced and the
+density in $\rho_t > 0.5$ is increased, i.e., the profile is flattened around
+$\rho_t = 0.5$. We note that the TAE is centered around $\rho_t = 0.5$. So the
+flattening may result from the TAE transporting EPs radially outward. The
+flattening effect is very small, with the density variation being 4 orders
+smaller than the equilibrium density, as is shown in Fig. \ref{26-7-21-p1}.
+This is consistent with the small EP flux observed in the simulation (Fig.
+\ref{26-7-20-1}).
+
+\subsection{$n = 0, 6$ simulation}\label{26-10-12-1}
+
+In the simulations that include both $n = 0$ and $n = 6$ harmonics, we filter
+the $n = 0$ harmonic by retaining only its zonal component (i.e., its magnetic
+surface average). Without this filtering, simulations are numerically unstable
+(details on this are given in Appendix \ref{26-10-12-3}). To verify that the
+zonal component is correctly simulated, we compare the simulations with the
+theoretical predictions (see Fig. \ \ref{26-5-16-3}).
+
+Figure \ref{26-7-27-1} plots the time evolution of $\delta \Phi$ and $\delta
+A_{\parallel}$ on the low field side. Both the evolution in the full radial
+range and at a single radial location are plotted.
+
+\begin{figure}[h]
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21q/phi.txt.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21q/apara.txt.png}}
+  
+  \resizebox{0.35\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21q/phi.txtlinear.png}}\resizebox{0.35\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21q/apara.txtlinear.png}}
+  
+  \
+  \caption{\label{26-7-27-1}Time evolution of $\delta \Phi$ and $\delta
+  A_{\parallel}$ in the low field side midplane $(\theta = 0, \phi = 0)$.
+  Upper panel: in full radial range, Lower panel: at a single radial location
+  (the location selected is where the maximal instantaneous value is
+  reached).}
+\end{figure}
+
+To see the frequency variation during the nonlinear evolution, Figure
+\ref{26-7-15-1c} plots the continuous wavelet transforms of $\delta \Phi (t)$
+and $\delta A_{\parallel} (t)$ at chosen radial locations. For $\delta \Phi$,
+we see the frequency chirps down and there are low-frequency modes
+accompanying the TAE mode, but for $\delta A_{\parallel}$ there is no
+low-frequency mode appearing.
+
+\begin{figure}[h]
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21q/1d_phi.txt_cwt.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21q/1d_apara.txt_cwt.png}}
+  \caption{\label{26-7-15-1c}Continuous wavelet transforms of $\delta \Phi
+  (t)$ at $\rho_t = 0.50$ (left), and $\delta A_{\parallel} (t)$ at $\rho_t =
+  0.52$ (right).}
+\end{figure}
+
+\
+
+Figures \ref{26-7-27-2} and \ref{26-7-27-2b} decompose the perturbations into
+$n = 0$ and $n = 6$ harmonics, in order to compare their amplitudes. Both the
+evolution in the full radial range and at a single radial location are
+plotted. For $\delta \Phi$, the amplitude of $n = 0$ harmonic is larger than
+that of the $n = 6$ harmonic, but for $\delta A_{\parallel}$, the former is
+two orders smaller than the latter.
+
+\begin{figure}[h]
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/phi.txtn0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/phi.txtlinearn0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/phi.txtlogn0.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/phi.txtn1.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/phi.txtlinearn1.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/phi.txtlogn1.png}}
+  \caption{\label{26-7-27-2}Time evolution of the $n = 0$ (upper panel) and $n
+  = 6$ (lower panel) toroidal harmonics of $\delta \Phi$ on the low field side
+  $(\theta = 0)$.}
+\end{figure}
+
+\
+
+\begin{figure}[h]
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/apara.txtn0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/apara.txtlinearn0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/apara.txtlogn0.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/apara.txtn1.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/apara.txtlinearn1.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig21r/apara.txtlogn1.png}}
+  \caption{\label{26-7-27-2b}Time evolution of \ the $n = 0$ (upper panel) and
+  $n = 6$ (lower panel) toroidal harmonics of $\delta A_{\parallel}$ on the
+  low field side $(\theta = 0)$.}
+\end{figure}
+
+Next, we compare the zonal current $\delta A_{\parallel z}$ obtained in
+simulations with those predicted by the theory developed in Ref.
+{\cite{liuchen2025}}. The zonal current is defined by $\delta A_{\parallel z}
+= \langle \delta A_{\parallel} \rangle_s$ where $\langle \ldots \rangle_s$ is
+the magnetic surface averaging. (We note that, although we call $\delta
+A_{\parallel z}$ ``zonal current', it is \ not the real current. The real
+current is $- \mu_0^{- 1} \nabla^2 \delta A_{\parallel z}$.) The theory
+provides a formula for calculating $\delta A_{\parallel z}$ from the main
+Alfven eigenmodes:
+
+
+\begin{equation}
+  \label{26-5-16-1} \delta A_{\parallel z} = \frac{1}{B_{0 a}}
+  \frac{\partial}{\partial r} \sum_m \left( \frac{n q}{r} \right) \left(
+  \frac{m - n q}{q R_0} \right)^{- 1} | \delta A_{\parallel m}  |^2,
+\end{equation}
+where $B_{0 a}$ is the magnetic field strength at the magnetic axis, $\delta
+A_{\parallel m}$ is the poloidal Fourier expansion coefficient of the TAE.
+This theory is semi-analytic: it relies on simulations to provide the
+nonzero-$n$ ($n = 6$ in this case) TAE mode structure and amplitude. The
+nonzero-$n$ mode is the main Alfven eigenmode that is expected to drive the
+zonal current $\delta A_{\parallel z}$.
+
+Figure \ref{26-5-16-3} compares the zonal current $\delta A_{\parallel z}$ at
+various times in the simulation with those predicted by the theory (obtained
+by using Eq. (\ref{26-5-16-1}) with $n = 6$). The results show that the
+simulation and theory are in agreement in both the radial shape and amplitude.
+The agreement is excellent considering that the agreement is achieved during
+the entire duration, where the amplitude has grown by two orders, and the
+process goes through the linear growth, nonlinear saturation, and decay phase.
+Even at the end of the simulation $(t = 0.56 \tmop{ms})$, where the TAE
+amplitude has decayed to a very low value with finer radial structure, the
+agreement is still decent.
+
+\begin{figure}[h]
+  \resizebox{0.42\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v7/020001comparison.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v7/024001comparison.png}}
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v7/028001comparison.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v7/032001comparison.png}}
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v7/036001comparison.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v7/040001comparison.png}}
+  \caption{\label{26-5-16-3}Zonal field $\delta A_{\parallel z}$ at various
+  times observed in the simulation and those predicted by the theory, Eq.
+  (\ref{26-5-16-1}).}
+\end{figure}
+
+\
+
+In order to show that the refill scheme does not affect the zonal field
+generation process, Fig. \ref{26-5-16-3b} plots the comparison between the
+simulation and theory in the no-refill scenario, which show similarly good
+agreement as in the refill case.
+
+\begin{figure}[h]
+  \resizebox{0.42\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v6b/020001comparison.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v6b/024001comparison.png}}
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v6b/028001comparison.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v6b/032001comparison.png}}
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v6b/036001comparison.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig1v6b/040001comparison.png}}
+  \caption{\label{26-5-16-3b}The same as Fig. \ref{26-5-16-3} except that this
+  is in the no-refill case.}
+\end{figure}
+
+\
+
+Figure \ref{26-7-28-3} plots snapshots of the $n = 6$ harmonic (i.e.,
+excluding the $n = 0$ part from the signal) of $\delta \Phi$ and $\delta
+A_{\parallel}$ in the poloidal plane and the corresponding amplitude of the
+dominant poloidal harmonics.
+
+\begin{figure}[h]
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t028001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t028001Apara_nneq0.png}}
+  
+  \
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t028001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t028001Apara_nneq01d_mharmonics.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t030001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t030001Apara_nneq0.png}}
+  
+  \
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t030001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t030001Apara_nneq01d_mharmonics.png}}
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t032001Phi_nneq0.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t032001Apara_nneq0.png}}
+  
+  \
+  
+  \resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t032001Phi_nneq01d_mharmonics.png}}\resizebox{0.3\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig6g2/poloidal_plane_t032001Apara_nneq01d_mharmonics.png}}
+  \caption{\label{26-7-28-3}Snapshots of $n \neq 0$ part of $\delta \Phi$ and
+  $\delta A_{\parallel}$ (namely the $n = 6$ harmonic) in the poloidal plane
+  and the corresponding amplitude of the dominant poloidal harmonics.}
+\end{figure}
+
+Figure \ref{26-7-28-3} shows a nonlinear saturation pattern similar to that of
+the single $n = 6$ simulation shown in Figs. \ref{26-7-20-2} and
+\ref{26-7-20-3}. But the amplitude is smaller than that in Figs.
+\ref{26-7-20-2} and \ref{26-7-20-3}. In this sense, the $n = 0$ mode
+suppresses the $n = 6$ TAE. The reduction in the TAE amplitude also manifests
+itself in the reduction in the EP heat flux, which is plotted in Fig.
+\ref{26-7-29-1}. The peak heat flux is reduced by 47\% from that in the single
+$n = 6$ simulation (Fig. \ref{26-7-20-1}).
+
+\begin{figure}[h]
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig28e/p2.png}}\resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig28e/flux.txtlinear.png}}
+  \caption{\label{26-7-29-1}Time evolution of EP heat flux in multiple-$n$ ($n
+  = 0, 6$) simulation. Left panel gives the radially resolved value. Right
+  panel gives the volume averaged value.}
+\end{figure}
+
+Figure \ref{26-7-28-p3} compares the volume averaged EP heat flux obtained by
+using the refill and no-refill schemes. The general observation from Fig.
+\ref{26-7-28-p3} is similar to that from Fig. \ref{26-7-28-1}: in the refill
+case, the nonlinear saturation is reached earlier and the saturation level is
+higher than the no-refill case. Except this difference, the time evolution is
+similar: after the first major peak, the flux drops to a very low value.
+
+\begin{figure}[h]
+  \
+  
+  \resizebox{0.45\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig28f/flux.txtlinear.png}}
+  \caption{\label{26-7-28-p3}Comparison of volume average EP heat flux between
+  the refill and no-refill.}
+\end{figure}
+
+Figure \ref{26-7-28-p1} plots the EP density profiles and density
+perturbations at various time slices. The results are similar to those in the
+single $n = 6$ simulation shown in Fig. \ref{26-7-21-p1} (except that the
+density perturbation is only half of that in Fig. \ref{26-7-21-p1}). The
+conclusions reached there are also valid here.
+
+\begin{figure}[h]
+  \resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig20l/p140_340.png}}\resizebox{0.4\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/itpa_ep/fig20l/perturb_p140_340.png}}
+  
+  \
+  \caption{\label{26-7-28-p1}Fast ion density profile (left) and perturbation
+  (right) at various time slices in the simulation. The refill scheme is
+  turned off.}
+\end{figure}
+
+\section{Summary and discussion}
+
+Linear and nonlinear gyrokinetic simulations in the ITPA-EP TAE benchmark case
+were performed using a new $\delta f$ PIC code named \tmtexttt{TEK}. In the
+linear simulations, the $n = 6$ TAE mode structure is examined in detail,
+clarifying the reason why different codes have discrepancies in the radial
+structure of the poloidal harmonics: they are using different definitions of
+the poloidal angle.
+
+In the nonlinear simulations, both single-$n$ $(n = 6)$ and multiple-$n$ ($n =
+0, 6$) simulations are presented. A comparison between simulations and theory
+indicates the nonlinearly generated zonal component of $\delta A_{\parallel}$
+is correctly simulated. A conclusion from the nonlinear simulations is that
+the TAE induces very small transport of EPs, with the volume-averaged peak
+value of the EP heat flux being about $3 \tmop{kW} / m^2$ in the single-$n$
+case and $2 \tmop{kW} / m^2$ in the multiple-$n$ case. Furthermore, this flux
+quickly drops to nearly zero after the peak. As a result the EP profiles
+remain almost unchanged. The peak value of volume-averaged EP heat flux is an
+important quantity that should be compared in future inter-code benchmarking.
+We also note that the weak impact of the TAE on the EP transport applies only
+to the considered case, as strong EP transport induced by TAEs has been
+observed in many experiments.
+
+Besides the $n = 6$ TAE, we found $n = 3, 4$ modes are also driven unstable by
+the EPs in this configuration (not shown in this paper), but have not been
+compared between codes. So EP physics in this simple configuration is still
+open to further investigation. We note that the plasma equilibrium used in the
+TAE benchmarking is not a configuration based on actual experiments (unlike
+the DIII-D cyclone base case that is based on experiments). However many
+researchers have invested time in doing simulations in this configuration and
+accumulated results that might be used as benchmarks. Considering this, it is
+still interesting to do detailed simulations in this configuration and compare
+results between codes.
+
+\section{Data availability statement}
+
+The data that support the findings of this study are available upon reasonable
+request from the corresponding author. The source code of \tmtexttt{TEK} can
+be found at https://github.com/Youjunhu/TEK/.
+
+\section{Acknowledgment}
+
+Y. Hu would like to thank Dr. Baobao Jia for useful discussion on
+\tmtexttt{GTC} simulations. This material is based on work supported by
+National Key R\&D Program of China under Grant No. 2024YFE03170003, Strategic
+Priority Research Program of Chinese Academy of Sciences under Grant No.
+XDB0790203, and the National Natural Science Foundation of China under Grant
+No. 12475234. Numerical computations of this work were performed on machines
+in Tianjin Tianhe computing center and Sugon Hefei ChaohuMingYue.
+
+\section{Conflict of interest}
+
+The authors have no conflicts to disclose.
+
+\appendix\section{Maxwell's equations, \ gyrokinetic equation, coordinates,
+and numerical algorithm used in \tmtexttt{TEK}}\label{26-5-17-1}
+
+\subsection{Maxwell's equations}
+
+Using the scalar potential $\delta \Phi$ and vector potential $\delta
+\mathbf{A}$, Maxwell's equations in the Coulomb gauge (i.e., $\nabla \cdot
+\delta \mathbf{A}= 0$) with the displacement current neglected (because we are
+considering low-frequency modes) are written as
+\begin{equation}
+  \label{16-9-15-1} - \nabla^2 \delta \mathbf{A}= \mu_0 \delta \mathbf{J},
+\end{equation}
+
+\begin{equation}
+  \label{18-3-8-p1} - \nabla^2 \delta \Phi = \frac{\delta
+  \rho_c}{\varepsilon_0},
+\end{equation}
+where $\mu_0$ and $\varepsilon_0$ are the vacuum magnetic permeability and
+vacuum permittivity, respectively, $\delta \mathbf{J}$ and $\delta \rho_c$ are
+the current density and charge density, respectively. The electric field
+$\delta \mathbf{E}$ and magnetic field $\delta \mathbf{B}$ are given by
+\begin{equation}
+  \label{19-1-2-1} \delta \mathbf{B}= \nabla \times \delta \mathbf{A},
+\end{equation}
+\begin{equation}
+  \label{19-1-2-2} \delta \mathbf{E}= - \nabla \delta \Phi - \frac{\partial
+  \delta \mathbf{A}}{\partial t} .
+\end{equation}
+A further approximation adopted in this work and most gyrokinetic codes (e.g.
+\tmtexttt{GEM}{\cite{ychen2003}},
+\tmtexttt{NLT}{\cite{zhao2025,zhao_nlt2026}},
+\tmtexttt{GKNET}{\cite{gknet_em2019}}) is to keep only the parallel component
+of $\delta \mathbf{A}$, i.e., $\delta \mathbf{A} \approx \delta A_{\parallel}
+\mathbf{e}_{\parallel}$, where $\mathbf{e}_{\parallel} =\mathbf{B}_0 / B_0$.
+Then Ampere's law (\ref{16-9-15-1}) is approximated as
+\begin{equation}
+  - \nabla^2 \delta A_{\parallel} = \mu_0 \delta J_{\parallel},
+\end{equation}
+where$\delta J_{\parallel} = \delta \mathbf{J} \cdot \mathbf{e}_{\parallel}$
+is the parallel current density. In this case, only one of the three
+components of $\delta \mathbf{J}$, namely $\delta J_{\parallel}$, needs to be
+computed.
+
+\subsection{Gyrokinetic equation}\label{26-7-31-p3}
+
+The gyrokinetic equation used in \tmtexttt{TEK} is a reformulation of the
+Frieman-Chen form {\cite{frieman1982,Chenyang2003}}, which, for an isotropic
+equilibrium distribution $F_{j 0}$, is given by
+\begin{eqnarray}
+  &  & \frac{\partial \delta G_j}{\partial t} + (v_{\parallel}
+  \mathbf{e}_{\parallel} +\mathbf{V}_{D 0} + \delta \mathbf{V}_D) \cdot \nabla
+  \delta G_j \nonumber\\
+  &  & = - \delta \mathbf{V}_D \cdot \nabla F_{j 0} - \frac{q_j}{m_j} 
+  \frac{\partial \langle \delta L \rangle}{\partial t}  \frac{\partial F_{j
+  0}}{\partial \varepsilon},  \label{16-10-16-2}
+\end{eqnarray}
+where $j$ is the species index ($j = i, e, f$ for thermal ions, electrons, and
+EPs), $\delta G_j = \delta G_j (\mathbf{X}, \varepsilon, \mu, t)$,
+$\mathbf{X}$ is the guiding-center position, $\varepsilon = v^2 / 2$, $\mu =
+v_{\perp}^2 / 2 B_0$; $\delta G_j$ is related to the distribution function
+perturbation $\delta f_j$ by
+\begin{equation}
+  \delta f_j = \frac{q_j}{m_j} \delta \Phi \frac{\partial F_{j 0}}{\partial
+  \varepsilon} + \delta G_j,
+\end{equation}
+where the first term is called ``the adiabatic term'', $q_j$ is the species
+charge, $m_j$ is the species mass, $\langle \ldots \rangle$ is the gyro-phase
+averaging operator; $\delta L = \delta \Phi -\mathbf{v} \cdot \delta
+\mathbf{A} \approx \delta \Phi - v_{\parallel} \delta A_{\parallel}$; \
+$\mathbf{V}_{D 0}$ is the guiding-center drift velocity in the equilibrium
+field, and $\delta \mathbf{V}_D \equiv - \frac{q_j}{m_j} \nabla \langle \delta
+L \rangle \times \frac{\tmmathbf{e}_{\parallel}}{\Omega}$ is the drift
+velocity perturbation, which consists of the $\delta \mathbf{E} \times
+\mathbf{B}_0$ drift and magnetic fluttering, where $\Omega = B_0 q_j / m_j$.
+
+The Frieman-Chen equation (\ref{16-10-16-2}) contains time derivatives of
+unknown $\delta \Phi$ and $\delta \mathbf{A}$ on the right-hand side, which is
+problematic from a numerical perspective (e.g., numerical instabilities can
+arise if discretized by explicit finite difference schemes). Therefore many
+authors prefer to reformulate it by eliminating these time derivatives. One
+popular way to achieve this is to split $\delta f_j$ as{\cite{ychen2009}}
+\begin{equation}
+  \label{19-1-3-e2} \delta f_j = \delta f^{(p_{\parallel})}_j +
+  \underbrace{\frac{q_j}{m_j} (\delta \Phi - \langle \delta \Phi \rangle)
+  \frac{\partial F_{j 0}}{\partial \varepsilon}}_{\tmop{term} 1} +
+  \underbrace{\frac{q_j}{m_j} \langle v_{\parallel} \delta A_{\parallel}
+  \rangle \frac{\partial F_{j 0}}{\partial \varepsilon}}_{\tmop{term} 2},
+\end{equation}
+then $\delta f^{(p_{\parallel})}_j$ satisfies the following gyrokinetic
+equation:
+\begin{eqnarray}
+  &  & \left[ \frac{\partial}{\partial t} + (v_{\parallel}
+  \mathbf{e}_{\parallel} +\mathbf{V}_{D 0} + \delta \mathbf{V}_D) \cdot \nabla
+  \right] \delta f^{(p_{\parallel})}_j \nonumber\\
+  & = & - \delta \mathbf{V}_D \cdot \nabla F_{j 0} + \frac{q_j}{m_j}
+  \frac{\partial F_{j 0}}{\partial \varepsilon} (v_{\parallel}
+  \mathbf{e}_{\parallel} +\mathbf{V}_{D 0}) \cdot \nabla \langle \delta \Phi
+  \rangle \nonumber\\
+  & - & \frac{q_j}{m_j} \frac{\partial F_{j 0}}{\partial \varepsilon}
+  [v_{\parallel} (v_{\parallel} \mathbf{e}_{\parallel} +\mathbf{V}_{D 0})
+  \cdot \nabla \langle \delta A_{\parallel} \rangle \tmcolor{blue}{} - \langle
+  \delta A_{\parallel} \rangle \mu \mathbf{e}_{\parallel} \cdot \nabla B_0], 
+  \label{19-1-4-5}
+\end{eqnarray}
+which is the so-called $p_{\parallel}$ formulation, in which no time
+derivatives of $\delta \Phi$ or $\delta A_{\parallel}$ appear on the
+right-hand side.
+
+The zeroth order moment of term 1 and the $v_{\parallel}$ moment of term 2 in
+Eq. (\ref{19-1-3-e2}) give rise to the polarization density and the skin
+current, respectively. The polarization density turns out helpful when we
+solve the Poisson equation, but the skin current turns out to be problematic
+when we solve the parallel Ampere's law. The skin current $\delta j_{\parallel
+j}^{(\tmop{skin})}$, which is equal to $- (n_{j 0} q^2_j / m_j) \delta
+A_{\parallel} $ for Maxwellian $F_{j 0}$ in the zero Larmor radius limit, is
+proportional to the number density $n_{j 0}$. For high density plasmas,
+gyrokinetic simulations indicate the electron skin current can be several
+orders of magnitude larger than the physical current carried by $\delta f_j$.
+This means that $\delta j_{\parallel j}^{(\tmop{skin})}$ nearly cancels the
+current carried by $\delta f^{(p_{\parallel})}_j$, giving a small net current.
+This raises the question: is the numerical cancellation error significant? It
+turns out that it is indeed significant, which gives rise to numerical
+instabilities if no special treatment is used in PIC simulations.
+
+There are several methods to mitigate the cancellation problem in the
+$p_{\parallel}$ formulation{\cite{Chenyang2003,MISHCHENKO2019194}}. One of the
+methods is the ``mixed-variable pullback'' method developed by Mishchenko et
+al {\cite{MISHCHENKO2019194}}. This method is straightforward and easy to
+understand. In this method, we predict a guess value of $\delta A_{\parallel}$
+using a time evolution equation and solve only the remainder from the Ampere
+equation. If our guess is good, then the remainder will be small so that the
+cancellation error will be small. How good the guess is of course depends on
+how good the evolution equation is (and how large the time step size is). At
+the end of each time step, we have a chance to calibrate our guess by using
+the correct value of $\delta A_{\parallel}$ as the initial value of the
+evolution equation. This avoids the error accumulation and confines the
+deviation from the guess within one time step. Specifically, we define $\delta
+A_{\parallel}^{(h)}$ by
+\begin{equation}
+  \delta A_{\parallel}^{(h)} = \delta A_{\parallel} - \delta
+  A_{\parallel}^{(s)},
+\end{equation}
+with $\delta A_{\parallel}^{(s)}$ determined by an evolution equation
+(inspired by the ideal Ohm's law, i.e. $\delta E_{\parallel} = 0$):
+\begin{equation}
+  \label{23-11-16-2} \frac{\partial \delta A_{\parallel}^{(s)}}{\partial t} =
+  -\mathbf{e}_{\parallel} \cdot \nabla \delta \Phi .
+\end{equation}
+Using $\delta A_{\parallel}^{(h)}$, we define a new distribution function
+$\delta f^{(h)}_j$ by
+\begin{equation}
+  \label{19-1-3-e3} \delta f_j = \delta f^{(h)}_j + \frac{q_j}{m_j} (\delta
+  \Phi - \langle \delta \Phi \rangle) \frac{\partial F_{j 0}}{\partial
+  \varepsilon} + \frac{q_j}{m_j} \langle v_{\parallel} \delta
+  A_{\parallel}^{(h)} \rangle \frac{\partial F_{j 0}}{\partial \varepsilon} .
+\end{equation}
+(Comparing this with Eq. (\ref{19-1-3-e2}), we know the new skin current is
+proportional to $\delta A_{\parallel}^{(h)}$ rather than $\delta
+A_{\parallel}$. So if we manage to keep $\delta A_{\parallel}^{(h)}$ small,
+then we reduce the cancellation error.) Using this split of $\delta f_j$ into
+the Frieman-Chen equation, we obtain an equation for $\delta f^{(h)}_j$:
+\begin{eqnarray}
+  &  & \left[ \frac{\partial}{\partial t} + (v_{\parallel}
+  \mathbf{e}_{\parallel} +\mathbf{V}_{D 0} + \delta \mathbf{V}_D) \cdot \nabla
+  \right] \delta f^{(h)}_j \nonumber\\
+  &  & = - \delta \mathbf{V}_D \cdot \nabla F_{j 0} + \frac{q_j}{m_j}
+  \frac{\partial F_{j 0}}{\partial \varepsilon} (\mathbf{V}_{D 0} + \delta
+  \mathbf{V}_D) \cdot \nabla \langle \delta \Phi \rangle \nonumber\\
+  &  & - \frac{q_j}{m_j} \frac{\partial F_{j 0}}{\partial \varepsilon}
+  [v_{\parallel} (v_{\parallel} \mathbf{e}_{\parallel} +\mathbf{V}_{D 0} +
+  \delta \mathbf{V}_D) \cdot \nabla \langle \delta A_{\parallel}^{(h)} \rangle
+  - \langle \delta A_{\parallel}^{(h)} \rangle \mu \mathbf{e}_{\parallel}
+  \cdot \nabla B_0] .  \label{17-6-21-3}
+\end{eqnarray}
+Meanwhile, the parallel Ampere equation
+\begin{equation}
+  - \nabla^2_{\perp} \delta A_{\parallel} = \mu_0  \sum_j \delta J_{|| j},
+\end{equation}
+is written as
+\begin{equation}
+  \label{23-12-4-1} \left( \left( \mu_0 \sum_j \frac{n_{0 j} q_j^2}{m_j}
+  \right) - \nabla^2_{\perp} \right) \delta A_{\parallel}^{(h)} =
+  \nabla^2_{\perp} \delta A_{\parallel}^{(s)} + \mu_0  \sum_j \delta J_{||
+  j}^{(h)},
+\end{equation}
+where $\delta J_{|| j}^{(h)}$ is the parallel current carried by $\delta
+f^{(h)}_j$. Note that $\delta A_{\parallel}^{(s)}$ has been moved to the
+right-hand side as a source term because its value is already known (by
+integrating Eq. (\ref{23-11-16-2})) before we solve the Ampere equation for
+$\delta A_{\parallel}^{(h)}$. Here $F_{j 0}$ is taken to be Maxwellian and
+zero Larmor radius is assumed for both ions and electrons in getting the first
+term: $\mu_0 \delta A_{\parallel}^{(h)} n_{j 0} q^2_j / m_j$, which is the
+skin current term $- \mu_0 J_{\parallel j}^{(\tmop{skin})}$ corresponding to
+$\delta A_{\parallel}^{(h)}$.
+
+In the above, a part of $\delta A_{\parallel}$ is solved from an evolution
+equation and the remainder is solved from the Ampere's law. If
+$A_{\parallel}^{(s)}$ carries the dominant part of $\delta A_{\parallel}$,
+then $\delta A_{\parallel}^{(h)}$ will be small, then the skin current will be
+small, implying that the cancellation error will be small. Then how do we
+ensure $A_{\parallel}^{(s)}$ carries the dominant part of $\delta
+A_{\parallel}$ over the entire simulation duration? As is mentioned above, in
+addition to a careful choice of the evolution equation for $\delta
+A_{\parallel}^{(s)}$, we have another leverage that can help $\delta
+A_{\parallel}^{(s)}$ to remain dominant: collect the whole $\delta
+A_{\parallel}$ into $\delta A_{\parallel}^{(s)}$ at the end of each time step:
+\begin{equation}
+  \label{23-11-16-p3} \delta A_{\| \nobracket \tmop{new}}^{(s)} = \delta A_{\|
+  \nobracket \tmop{old}}^{(s)} + \delta A_{\| \nobracket \tmop{old}}^{(h)} .
+\end{equation}
+Then, to make $\delta A_{\parallel}$ untouched (so that electromagnetic field
+remains unchanged), we set $\delta A_{\parallel}^{(h)}$ to zero:
+\begin{equation}
+  \label{23-11-16-p4} \delta A_{\| \nobracket \tmop{new}}^{(h)} = 0.
+\end{equation}
+Here ``old'' and ``new'' refer to before and after the re-splitting,
+respectively. The re-splitting keeps the value of $\delta A_{\| \nobracket}$
+untouched and hence does not influence the electromagnetic field. Meanwhile,
+we need to keep physical $\delta f_j$ unchanged. The definition of Eq.
+(\ref{19-1-3-e3}) indicates that, for a given $\delta f_j$, the re-splitting
+will make the value of $\delta f^{(h)}_j$ change as
+\begin{equation}
+  \label{23-11-16-p5} \delta f^{(h)}_{j, \tmop{new}} = \delta f^{(h)}_{j,
+  \tmop{old}} + \frac{q_j}{m_j} \langle v_{\parallel} \delta A_{\parallel
+  \tmop{old}}^{(h)} \rangle \frac{\partial F_{j 0}}{\partial \varepsilon} .
+\end{equation}
+This is the new initial value for $\delta f^{(h)}_j$. This step is called
+``pullback''. After this, the physical state of the system remains unchanged.
+
+This scheme makes $\delta A_{\parallel}^{(h)}$ remain small partially because
+$\delta A_{\parallel}^{(s)}$ are set to carry all the value of $\delta
+A_{\parallel}$ at the beginning of each time step, and partially because of
+the careful choice of the evolution equation for $\delta A_{\parallel}^{(s)}$.
+If we replace the evolution equation (\ref{23-11-16-2}) by a more simple one:
+$\partial \delta A_{\parallel}^{(s)} / \partial t = 0$, our testing indicates,
+for the same time step, the original scheme gives correct TAEs while the
+latter is numerically unstable, indicating a good choice of the evolution
+equation can allow for larger time-step size. Which choice is good can be
+problem dependent and is not further explored in this paper.
+
+We also note that the skin current is inversely proportional to the species
+mass, so this current is dominated by electrons. So the mixed variable
+pullback scheme may be unnecessary for ion species, but in \tmtexttt{TEK},
+both ions and electrons are treated with the same scheme (with the FLR effect
+neglected for electrons).
+
+\subsection{Coordinates}
+
+\tmtexttt{TEK} uses the filed-aligned coordinates $(\psi, \theta, \alpha)$,
+where $\psi$ is a magnetic surface label, $\theta$ is an arbitrary poloidal
+angle, and $\alpha$ is a generalized toroidal angle defined by
+\begin{eqnarray}
+  \alpha & = & \phi - \int_0^{\theta} \hat{q} d \theta,  \label{17-9-15-1}
+\end{eqnarray}
+where $\phi$ is the cylindrical toroidal angle, \ $\hat{q} =\mathbf{B}_0 \cdot
+\nabla \phi /\mathbf{B}_0 \cdot \nabla \theta$ is the local safety factor. In
+terms of $\alpha$, the equilibrium magnetic field is written as $\mathbf{B}_0
+= \nabla \Psi \times \nabla \alpha$, which is the Clebsch form ($\Psi$ is the
+poloidal magnetic flux per rad). So $(\psi, \theta, \alpha)$ coordinates can
+be called Clebsch coordinates. In $(\psi, \theta, \alpha)$ coordinates,
+$\partial \mathbf{r}/ \partial \theta$ is along the magnetic field line. So
+these coordinates are often called field-aligned coordinates{\cite{beer1995}}.
+Sometimes these coordinates are called ``flux tube coordinates''.
+
+\tmtexttt{TEK} has an option that allows users to choose among 3 types of
+$\theta$: equal-volume, equal-arc-length, and straight-field-line. In
+\tmtexttt{TEK}, the range of $\theta$ is chosen to be $[- \pi, + \pi)$, with
+$\theta = - \pi$ in the high-field-side midplane, and $\theta$ increases along
+the anti-clockwise direction viewed along $\nabla \phi$.
+
+For the radial coordinate $\psi$, the normalized poloidal magnetic flux is
+used in \tmtexttt{TEK} simulations (the normalized toroidal magnetic flux
+$\rho_t$ is used in presenting the results here). For notational ease and to
+be consistent with other codes that use the field-aligned coordinates, we
+define $x = \psi$, $y = \alpha$, and $z = \theta$.
+
+\subsection{Initial and boundary conditions}
+
+\subsubsection{Initial conditions}
+
+\tmtexttt{TEK} uses the $\delta f$ PIC method{\cite{parker1993pop}}, in which
+each marker has a weight that is proportional to the value of $\delta f$ at
+the phase space point of the marker. For each species, the initial value of
+$\delta f$ is set to be $c_r F_0$, where $c_r$ is a tiny uniform random number
+among all the markers of that species (typical $c_r$ is chosen to be in $[-
+10^{- 4}, 10^{- 4})$). This initial value of $\delta f$ is white noise, which
+has no coherent structure in the phase-space. The noise in the real space
+approaches zero when the marker number approaches infinity (because the
+velocity space integration will cancel the white noise, giving zero for
+various $\delta f$ moments, such as density and flow).
+
+When doing the initial Monte-Carlo sampling, the phase-space is separated into
+real space and velocity space, which are sampled independently. For real space
+sampling, \tmtexttt{TEK} adopts a uniform distribution in the field-aligned
+coordinates $(x, y, z)$. For velocity space sampling, \tmtexttt{TEK} adopts an
+isotropic Maxwellian distribution of a constant temperature equal to the
+physical temperature at the magnetic axis for each species. After particle
+position and velocity are determined, we calculate the magnetic moment,
+parallel velocity, and the guiding-center position of each marker. These are
+then used by the guiding-center pusher as initial conditions.
+
+The initial values of the electromagnetic perturbations ($\delta \Phi$ and
+$\delta A_{\parallel}$) do not need to be set because they are solved from the
+field equations (Poisson's equation and parallel Ampere's law), which do not
+involve time.
+
+\subsubsection{Boundary conditions for fields}
+
+We set $\delta \Phi$ and $\delta A_{\parallel}$ to be zero at the inner and
+outer radial boundaries. We impose periodic boundary condition in the toroidal
+direction, which is physically required if we simulate a full torus. However,
+for the simulation presented here, only one sixth of the full torus ($1 / 6$
+toroidal wedge) is used. Then the periodic condition means that the modes
+captured in the simulations are distanced by six in their toroidal mode
+numbers (i.e., $n = 0, 6, 12, \ldots$.), with all modes between them being
+artificially eliminated.
+
+As to the boundary condition in the poloidal direction (which is the parallel
+direction in the Clebsch coordinate system we are using), no artificial
+condition is imposed. The connecting condition across $\theta = \pm \pi$ is
+determined by the physical requirement that a field line has a toroidal angle
+shift of $2 \pi q$ after it finishes a poloidal loop. Toroidal interpolation
+is used to infer the field values at $\theta = + \pi$ from those at $\theta =
+- \pi$.
+
+\subsubsection{Boundary conditions for particles}
+
+The guiding center orbit of each marker is pushed in the $(x, y, z)$
+coordinates. Whenever a marker's $z$ exceeds the range $[- \pi : \pi)$, one
+$\pm 2 \pi$ shift is imposed on $z$ to keep it within $[- \pi : \pi)$. A
+corresponding shift of $y$ by $\mp 2 \pi q$ is needed to keep the particle at
+the same spatial location. The new coordinates of the marker are $(x, y \mp 2
+\pi q, z \pm 2 \pi)$. This process is illustrated in Fig. \ref{17-11-4-1}.
+
+\begin{figure}[h]
+  \resizebox{8cm}{!}{\includegraphics{/home/yj/theory/guiding_center_motion/figures/fig1/output.png}}
+  \caption{\label{17-11-4-1}To keep the point at the same spatial location
+  when shifting $\theta$ by $- 2 \pi$, $\alpha$ should be shifted by $+ 2 \pi
+  q$. Here $A$ and $C$ correspond to the same spatial location, but $B$ is at
+  a different location.}
+\end{figure}
+
+We implement two schemes for handling markers' radial boundary condition. The
+first one is simple: once a marker touches the radial boundary, it is
+considered as lost and removed from our system. Another is the refill scheme
+where the weights of those markers touching the radial computational boundary
+are set to zero and the markers are re-inserted at the mirror (to the
+midplane) poloidal location, with $\mu$ and $v_{\parallel}$ unchanged. In $(x,
+y, z)$ coordinates, refilling corresponds to the transform: $x_{\tmop{new}} =
+x_{\tmop{old}}$, $z_{\tmop{new}} = - z_{\tmop{old}}$, $y_{\tmop{new}} =
+y_{\tmop{old}} + 2 q z_{\tmop{old}}$, where the change in $y$ is needed to
+keep the marker at the same toroidal location. The refill scheme keeps the
+marker number in the simulation box constant, so it is helpful from a
+numerical perspective. The specific refilling method used here mimics the
+physical particle motion (neglecting the time needed by a marker to travel
+from $\theta_{\tmop{old}}$ to $- \theta_{\tmop{old}}$), so it can partially
+simulate a more realistic boundary condition: the region outside the radial
+boundary is also occupied by markers and those markers can enter the
+simulation box. The reason that the weight of a re-inserted marker is set to
+zero is that we want to impose the constraint that $\delta f$ is zero at the
+boundary, so that it does not conflict with the zero boundary condition of the
+perturbed field.
+
+Whenever a marker's $y$ exceeds the range $[0 : 2 \pi / N_{\tmop{wedge}})$,
+one $\pm 2 \pi / N_{\tmop{wedge}}$ shift is imposed on $y$ to keep it within
+the range ($N_{\tmop{wedge}} = 6$ for the case considered in this paper). This
+is just the toroidal periodic boundary for markers.
+
+\subsection{Parallelization, gyro-average, pusher, deposition, and field
+solver}\label{26-5-22-3}
+
+\tmtexttt{TEK} uses one-dimensional MPI (message passing interface) domain
+decomposition along $z$. Within each $z$ subdomain, markers are further
+parallelized among MPI processors in the subdomain.
+
+The typical number of gridpoints used in this work is $(N_x, N_y, N_z) = (258,
+16, 32)$, with $64$ markers per-cell for each of the 3 species. The typical
+number of MPI processors used is 512, with $16$ processors within a single $z$
+cell for particle parallelization. The typical time step size is $d t
+\Omega_{i 0} = 4$, where $\Omega_{i 0} = B_{0 \tmop{axis}} q_i / m_i$. The
+typical number of time steps is $4 \times 10^4$, with the wall time being
+about 2 hours.
+
+Marker orbits, weights, and $\delta A_{\parallel}^{(s)}$ are advanced in time
+by using the second order Runge-Kutta scheme. In each time step, the field
+equations (Poisson's equation and parallel Ampere's law) are solved twice: one
+at the half time step and another at the integer time step.
+
+The gyro-ring of each marker is reconstructed in field aligned coordinates
+$(x, y, z)$ using the 1st order Taylor expansion around the guiding-center
+location. The gyro-ring is discretized with $N$ points, where $N$ is typically
+4. The initial gyro-phase of each marker is set to be random with the purpose
+of reducing bias (but we did not observe improvement over the nonrandom
+method). The field values on the $N$ points are obtained by linearly
+interpolating the field grid values, and are then averaged (gyro-averaging) to
+give a value that is used to push the marker drift orbit and weight. The
+gyro-ring is also used when doing the deposition (called scattering in PIC) to
+get the charge density and current density on the grid. A flat-top particle
+shape of width equal to the grid spacing is used. This corresponds to linear
+interpolation when doing the deposition. We use piece-wise constant field
+reconstruction, then the flat-top shape also means we need to use linear
+interpolation to get the field value at a particle location, as is mentioned
+above.
+
+In the $y$ direction (toroidal direction), we use the Fourier expansion. When
+solving the field equations, different toroidal harmonics can be solved
+independently, which is parallelized by MPI processors in \tmtexttt{TEK}.
+
+We implemented in \tmtexttt{TEK} two different methods of solving the
+quasi-neutrality condition (Poisson's equation). One is the often used
+spectrum method (e.g. in \tmtexttt{GEM} code{\cite{ychen2003,ychen2007}}), in
+which the Fourier spectrum is used to express the polarization density and the
+double gyro-angle integration is analytically performed, giving rise to the
+zeroth Bessel's function. Another method is a less frequently mentioned but
+more straightforward one, in which one directly discretizes the polarization
+term by numerical integration, and uses linear interpolation to express it in
+terms of field values on gridpoints. Simulations performed using the two
+methods agree with each other, confirming the correctness of the
+implementation of the methods in \tmtexttt{TEK}. (The interpolation
+polarization method has been used in other codes, e.g. \tmtexttt{GTC}
+code{\cite{Lin1998,xiao2015,Bao2018}}.)
+
+As to solving the parallel Ampere's law, we use the sine expansion along $x$
+for $\delta A_{\parallel}^{(h)}$. The Laplacian operator is approximated by
+neglecting the parallel derivatives in field-aligned coordinates. More
+detailed description of the numerical algorithm will be published in another
+paper.
+
+\subsection{Numerical filtering}\label{26-10-12-3}
+
+As mentioned in Sec. \ref{26-10-12-1}, numerical filtering on the $n = 0$ mode
+is needed to avoid numerical instabilities. Without the filter, we observed an
+unstable high-frequency mode (ten times the TAE frequency). We believe this
+numerical instability is due to the inaccuracy of relying on the polarization
+density to solve the Poisson equation for the $n = 0$ harmonic of $\delta
+\Phi$. The polarization density (in Fourier space) is roughly proportional to
+$k_{\perp}^2 \rho_i^2 \delta \Phi_k$ ($\rho_i$ is the thermal ion Larmor
+radius). As a result, $\delta \Phi$ at small $k_{\perp}$ is more sensitive to
+particle noise in the source term, and is therefore solved less accurately.
+For the $n = 0$ mode, the toroidal wavenumber $k_y$ vanishes and thus only the
+radial wavenumber $k_x$ contributes to $k_{\perp}$. The small-$k_x$ components
+of the $n = 0$ mode have small $k_{\perp}$ (by contrast, for high $n$ modes,
+nonzero $k_y$ will contribute to $k_{\perp}$, making $k_{\perp}$ always large
+for any $k_x$), and their numerical inaccuracy can therefore be large. These
+inaccurately solved low-$k_x$ components can generate high-$k_{\parallel}$
+components that violate the electron CFL condition and thus give rise to
+numerical instabilities. The magnetic-surface-averaging filter retains only
+components with $k_{\parallel} \approx 0$, making it easier to satisfy the CFL
+condition. So this filter can suppress the numerical instability.
+
+On the other hand, we can directly remove the inaccurate low $k_x$ components
+to avoid the numerical instability. This was confirmed by using a $k_x$ filter
+that removes the very low $k_x$ components of the $n = 0$ $\delta \Phi$, which
+gives similar results to those of the magnetic surface averaging filter in the
+early nonlinear phase. But in the late nonlinear stage, the $k_x$ filter is
+less robust than the magnetic-surface-averaging filter. We found that
+simulations using both the filters simultaneously are the most robust. The
+results reported in the paper were obtained in this case. The $k_x$ filter was
+used only on $\delta \Phi$ while the magnetic-surface-averaging filter was
+used on both $\delta \Phi$ and $\delta A_{\parallel}$.
+
+\section{ITG-KBM transition benchmark}\label{26-5-17-2}
+
+Figure \ref{26-7-29-4} compares the results of \tmtexttt{TKE} and
+\tmtexttt{GENE} for the transition from ion temperature gradient-driven mode
+(ITG) to kinetic ballooning modes (KBM) in the DIII-D cyclone base case. All
+parameters are the same as those in T. Gorler's paper{\cite{gorler2016}}. We
+scan the plasma density and do a series of single-$n$ $(n = 19)$ linear
+simulations. The comparison shows reasonable agreement between the two codes.
+This demonstrates that \tmtexttt{TEK} can correctly simulate other
+electromagnetic modes (besides shear Alfven waves discussed in this paper)
+using the same algorithm.
+
+\begin{figure}[h]
+  \
+  
+  \resizebox{0.5\columnwidth}{!}{\includegraphics{/home/yj/theory/tek/cbc/fig5d/spectrum.png}}
+  \caption{\label{26-7-29-4}Comparison of growth rate and angular frequency
+  between \tmtexttt{TEK} and \tmtexttt{GENE} for the $n = 19$ ITG-KBM
+  transition in the DIII-D cyclone base case. \tmtexttt{GENE} results are from
+  Ref. {\cite{gorler2016}}. The case where $n_e / n_{e, \tmop{ref}} = 1$
+  corresponds to the baseline case in T. Gorler's paper.}
+\end{figure}
+
+\begin{thebibliography}{10}
+  \bibitem[1]{cheng1986}C.~Z.~Cheng  and  M.~S.~Chance. {\newblock}Low n shear
+  alfv{\'e}n spectra in axisymmetric toroidal plasmas.
+  {\newblock}\tmtextit{Physics of Fluids (1958-1988)}, 29(11):3695--3701,
+  1986.{\newblock}
+  
+  \bibitem[2]{Heidbrink_1995}W.W.~Heidbrink  and  G.J.~Sadler. {\newblock}The
+  behaviour of fast ions in tokamak experiments. {\newblock}\tmtextit{Nuclear
+  Fusion}, 35(2):243, feb 1995.{\newblock}
+  
+  \bibitem[3]{konies2018}A.~K{\"o}nies, S.~Briguglio, N.~Gorelenkov,
+  T.~Feh{\'e}r, M.~Isaev, Ph.~Lauber, A.~Mishchenko, D.A.~Spong, Y.~Todo,
+  W.A.~Cooper, R.~Hatzky, R.~Kleiber, M.~Borchardt, G.~Vlad, A.~Biancalani,
+  A.~Bottino, and  ITPA~EP TG. {\newblock}Benchmark of gyrokinetic, kinetic
+  mhd and gyrofluid codes for the linear calculation of fast particle driven
+  tae dynamics. {\newblock}\tmtextit{Nuclear Fusion}, 58(12):126027, oct
+  2018.{\newblock}
+  
+  \bibitem[4]{liuchen2025}Liu Chen, Pengfei Liu, Ruirui Ma, Zhihong Lin,
+  Zhiyong Qiu, Wenhao Wang, and  Fulvio Zonca. {\newblock}The effects of zonal
+  fields on energetic-particle excitations of reversed-shear alfv{\'e}n
+  eigenmode: simulation and theory. {\newblock}\tmtextit{Nuclear Fusion},
+  65(1):16018, nov 2024.{\newblock}
+  
+  \bibitem[5]{Mishchenko2014}Alexey Mishchenko, Axel K{\"o}nies, Ralf Kleiber,
+  and  Michael Cole. {\newblock}Pullback transformation in gyrokinetic
+  electromagnetic simulations. {\newblock}\tmtextit{Physics of Plasmas},
+  21(9):92110, 09 2014.{\newblock}
+  
+  \bibitem[6]{MISHCHENKO2019194}A.~Mishchenko, A.~Bottino, A.~Biancalani,
+  R.~Hatzky, T.~Hayward-Schneider, N.~Ohana, E.~Lanti, S.~Brunner, L.~Villard,
+  M.~Borchardt, R.~Kleiber, and  A.~K{\"o}nies. {\newblock}Pullback scheme
+  implementation in orb5. {\newblock}\tmtextit{Computer Physics
+  Communications}, 238:194--202, 2019.{\newblock}
+  
+  \bibitem[7]{LU2026109959}Zhixin Lu, Guo Meng, Roman Hatzky, Philipp Lauber,
+  and  Matthias Hoelzl. {\newblock}Trimeg-gkx: an electromagnetic gyrokinetic
+  particle code with a piecewise field-aligned finite element method for
+  micro- and macro-instability studies in tokamak core plasmas.
+  {\newblock}\tmtextit{Computer Physics Communications}, 320:109959,
+  2026.{\newblock}
+  
+  \bibitem[8]{gorler2011}T.~G{\"o}rler, X.~Lapillonne, S.~Brunner, T.~Dannert,
+  F.~Jenko, F.~Merz, and  D.~Told. {\newblock}The global version of the
+  gyrokinetic turbulence code gene. {\newblock}\tmtextit{Journal of
+  Computational Physics}, 230(18):7053--7071, 2011.{\newblock}
+  
+  \bibitem[9]{todo2012}Y.~Todo. {\newblock}Nonlinear simulations of alfv{\'e}n
+  eigenmodes destabilized by energetic particles. {\newblock}\tmtextit{AIP
+  Conference Proceedings}, 1478(1):141--154, 2012.{\newblock}
+  
+  \bibitem[10]{Lu_2023}Zhixin Lu, Guo Meng, Roman Hatzky, Matthias Hoelzl, and
+  Philipp Lauber. {\newblock}Full f and $\delta$ f gyrokinetic particle
+  simulations of alfv{\'e}n waves and energetic particle physics.
+  {\newblock}\tmtextit{Plasma Physics and Controlled Fusion}, 65(3):34004, feb
+  2023.{\newblock}
+  
+  \bibitem[11]{gorler2016}T.~G{\"o}rler, N.~Tronko, W.~A.~Hornsby, A.~Bottino,
+  R.~Kleiber, C.~Norscini, V.~Grandgirard, F.~Jenko, and 
+  E.~Sonnendr{\"u}cker. {\newblock}Intercode comparison of gyrokinetic global
+  electromagnetic modes. {\newblock}\tmtextit{Physics of Plasmas},
+  23(7):72503, 2016.{\newblock}
+  
+  \bibitem[12]{LIGKA2007}Ph.~Lauber, S.~G{\"u}nter, A.~K{\"o}nies, and 
+  S.D.~Pinches. {\newblock}Ligka: a linear gyrokinetic code for the
+  description of background kinetic and fast particle effects on the mhd
+  stability in tokamaks. {\newblock}\tmtextit{Journal of Computational
+  Physics}, 226(1):447--465, 2007.{\newblock}
+  
+  \bibitem[13]{todo1998}Y.~Todo  and  T.~Sato. {\newblock}Linear and nonlinear
+  particle-magnetohydrodynamic simulations of the toroidal alfven eigenmode.
+  {\newblock}\tmtextit{Phys. Plasmas}, 5(5):1321, 1998.{\newblock}
+  
+  \bibitem[14]{CAS3D2008}Axel K{\"o}nies, Alexey Mishchenko, and  Roman
+  Hatzky. {\newblock}From kinetic mhd in stellarators to a fully kinetic
+  description of wave particle interaction. {\newblock}\tmtextit{AIP
+  Conference Proceedings}, 1069(1):133--143, 11 2008.{\newblock}
+  
+  \bibitem[15]{orb5_lanti}E.~Lanti, N.~Ohana, N.~Tronko, T.~Hayward-Schneider,
+  A.~Bottino, B.F.~McMillan, A.~Mishchenko, A.~Scheinberg, A.~Biancalani,
+  P.~Angelino, S.~Brunner, J.~Dominski, P.~Donnel, C.~Gheller, R.~Hatzky,
+  A.~Jocksch, S.~Jolliet, Z.X.~Lu, J.P.~Martin Collar, I.~Novikau,
+  E.~Sonnendr{\"u}cker, T.~Vernay, and  L.~Villard. {\newblock}Orb5: a global
+  electromagnetic gyrokinetic code using the pic approach in toroidal
+  geometry. {\newblock}\tmtextit{Computer Physics Communications}, 251:107072,
+  2020.{\newblock}
+  
+  \bibitem[16]{hmgc1995}S.~Briguglio, G.~Vlad, F.~Zonca, and  C.~Kar.
+  {\newblock}Hybrid magnetohydrodynamic‐gyrokinetic simulation of toroidal
+  alfv{\'e}n modes. {\newblock}\tmtextit{Physics of Plasmas},
+  2(10):3711--3723, 10 1995.{\newblock}
+  
+  \bibitem[17]{Mishchenko_2015}A.~Mishchenko, M.~Borchardt, M.~Cole,
+  R.~Hatzky, T.~Feh{\'e}r, R.~Kleiber, A.~K{\"o}nies, and  A.~Zocco.
+  {\newblock}Global linear gyrokinetic particle-in-cell simulations including
+  electromagnetic effects in shaped plasmas. {\newblock}\tmtextit{Nuclear
+  Fusion}, 55(5):53006, apr 2015.{\newblock}
+  
+  \bibitem[18]{GYGLES2009}Alexey Mishchenko, Axel K{\"o}nies, and  Roman
+  Hatzky. {\newblock}Global particle-in-cell simulations of fast-particle
+  effects on shear alfv{\'e}n waves. {\newblock}\tmtextit{Physics of Plasmas},
+  16(8):82105, 08 2009.{\newblock}
+  
+  \bibitem[19]{hu2014}Youjun Hu, Guoqiang Li, N.~N.~Gorelenkov, Huishan Cai,
+  Wenjun Yang, Deng Zhou, and  Qilong Ren. {\newblock}Numerical study of
+  alfv{\'e}n eigenmodes in the experimental advanced superconducting tokamak.
+  {\newblock}\tmtextit{Phys. Plasmas}, 21(5):0, 2014.{\newblock}
+  
+  \bibitem[20]{cheng1987}C.Z Cheng  and  M.S Chance. {\newblock}Nova: a
+  nonvariational code for solving the mhd stability of axisymmetric toroidal
+  plasmas. {\newblock}\tmtextit{J. of Comput. Phys.}, 71(1):124--146,
+  1987.{\newblock}
+  
+  \bibitem[21]{Lee2019}Gregory~R.~Lee, Ralf Gommers, Filip Waselewski, Kai
+  Wohlfahrt, and  Aaron . {\newblock}Pywavelets: a python package for wavelet
+  analysis. {\newblock}\tmtextit{Journal of Open Source Software}, 4(36):1237,
+  2019.{\newblock}
+  
+  \bibitem[22]{ychen2003}Yang Chen  and  Scott~E.~Parker. {\newblock}A delta-f
+  particle method for gyrokinetic simulations with kinetic electrons and
+  electromagnetic perturbations. {\newblock}\tmtextit{Journal of Computational
+  Physics}, 189(2):463--475, 2003.{\newblock}
+  
+  \bibitem[23]{zhao2025}Pengfei Zhao, Xiaotao Xiao, Qilong Ren, Deng Zhou, and
+  Lei Ye. {\newblock}Electromagnetic gyrokinetic simulation of tokamak plasma
+  with semi-lagrangian scheme. {\newblock}\tmtextit{Communications in
+  Computational Physics}, 37(1):171--192, 2025.{\newblock}
+  
+  \bibitem[24]{zhao_nlt2026}Pengfei Zhao, Lei Ye, and  Xiaotao Xiao.
+  {\newblock}Hybrid spectral semi-lagrangian method for electromagnetic
+  gyrokinetic simulations of tokamak plasma. {\newblock}\tmtextit{Computer
+  Physics Communications}, 320:109953, 2026.{\newblock}
+  
+  \bibitem[25]{gknet_em2019}A.~Ishizawa, K.~Imadera, Y.~Nakamura, and 
+  Y.~Kishimoto. {\newblock}Global gyrokinetic simulation of turbulence driven
+  by kinetic ballooning mode. {\newblock}\tmtextit{Physics of Plasmas},
+  26(8):82301, 08 2019.{\newblock}
+  
+  \bibitem[26]{frieman1982}E.~A.~Frieman  and  Liu Chen. {\newblock}Nonlinear
+  gyrokinetic equations for low-frequency electromagnetic waves in general
+  plasma equilibria. {\newblock}\tmtextit{Physics of Fluids}, 25(3):502--508,
+  1982.{\newblock}
+  
+  \bibitem[27]{Chenyang2003}Yang Chen  and  Scott~E.~Parker. {\newblock}A
+  $\delta f$ particle method for gyrokinetic simulations with kinetic
+  electrons and electromagnetic perturbations. {\newblock}\tmtextit{Journal of
+  Computational Physics}, 189(2):463--475, 2003.{\newblock}
+  
+  \bibitem[28]{ychen2009}Yang Chen  and  Scott~E.~Parker.
+  {\newblock}Particle-in-cell simulation with vlasov ions and drift kinetic
+  electrons. {\newblock}\tmtextit{Phys. Plasmas}, 16:52305, 2009.{\newblock}
+  
+  \bibitem[29]{beer1995}M.~A.~Beer, S.~C.~Cowley, and  G.~W.~Hammett.
+  {\newblock}Field-aligned coordinates for nonlinear simulations of tokamak
+  turbulence. {\newblock}\tmtextit{Phys. Plasmas (1994-present)},
+  2(7):2687--2700, 1995.{\newblock}
+  
+  \bibitem[30]{parker1993pop}S.~E.~Parker  and  W.~W.~Lee. {\newblock}A fully
+  nonlinear characteristic method for gyrokinetic simulation.
+  {\newblock}\tmtextit{Physics of Fluids B: Plasma Physics}, 5(1):77--86,
+  1993.{\newblock}
+  
+  \bibitem[31]{ychen2007}Yang Chen  and  Scott~E.~Parker.
+  {\newblock}Electromagnetic gyrokinetic $\delta$f particle-in-cell turbulence
+  simulation with realistic equilibrium profiles and geometry.
+  {\newblock}\tmtextit{Journal of Computational Physics}, 220(2):839--855,
+  2007.{\newblock}
+  
+  \bibitem[32]{Lin1998}Z.~Lin, T.~S.~Hahm, W.~W.~Lee, W.~M.~Tang, and 
+  R.~B.~White. {\newblock}Turbulent transport reduction by zonal flows:
+  massively parallel simulations. {\newblock}\tmtextit{Science},
+  281(5384):1835--1837, 1998.{\newblock}
+  
+  \bibitem[33]{xiao2015}Yong Xiao, Ihor Holod, Zhixuan Wang, Zhihong Lin, and 
+  Taige Zhang. {\newblock}Gyrokinetic particle simulation of microturbulence
+  for general magnetic geometry and experimental profiles.
+  {\newblock}\tmtextit{Physics of Plasmas}, 22(2):22516, 02 2015.{\newblock}
+  
+  \bibitem[34]{Bao2018}J.~Bao, Z.~Lin, and  Z.~X.~Lu. {\newblock}A
+  conservative scheme for electromagnetic simulation of magnetized plasmas
+  with kinetic electrons. {\newblock}\tmtextit{Physics of Plasmas},
+  25(2):22515, 2018.{\newblock}
+\end{thebibliography}
+
+\
+
+\
+
+\end{document}
