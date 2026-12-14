@@ -25,6 +25,7 @@ module gk_module
   real(p_), allocatable :: mu_gk(:,:), v_gk(:,:)
   real(p_), allocatable :: ps_vol_gk(:,:)
   logical, allocatable :: lost_gc(:,:) !indicates whether a guiding-center location exceed the radial boundary
+  logical, allocatable :: refilled_mid(:,:) !marker was reinserted during the RK predictor
   !computed on fly, i.e., temporary working arrays. Hence, no time subfix (_mid), and no need to sort
   real(p_), allocatable :: x_ring(:,:,:), y_ring(:,:,:), z_ring(:,:,:)   
   !---for testing
@@ -99,6 +100,7 @@ contains
     allocate(y_ring(gyro_npt, nmmax, nsm))
     allocate(z_ring(gyro_npt, nmmax, nsm))
     allocate(lost_gc(nmmax,nsm))
+    allocate(refilled_mid(nmmax,nsm))
     if(myid==0) write(*,*) 'Marker number of each gk species=', nm_gk(:)*numprocs
 
     call initialize_gk_radial_profiles(nsm, density_file, density_unit, density_radcor, &
@@ -180,6 +182,8 @@ contains
     if (ierr.ne.0) call ppexit
 
     if (step==1) then !need sorting only at the half time-step
+       call pmove2(refilled_mid(:,ns), np_old, np_new, ierr)
+       if (ierr.ne.0) call ppexit
        call pmove(xgc_mid(:,ns), np_old, np_new, ierr)
        if (ierr.ne.0) call ppexit
        call pmove(zgc_mid(:,ns), np_old, np_new, ierr)

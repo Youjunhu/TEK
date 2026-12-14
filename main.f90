@@ -23,7 +23,7 @@ program main
   use gk_module, only: nsm, nmmax, nm_gk, mass_gk, charge_gk, tgk0, ngk0, &
        & dtao_gk, vn_gk, w_unit, xgc, zgc, ygc, vpar_gk, upar_gk, w_gk, w_gk_mid, &
        & xgc_mid, zgc_mid, ygc_mid, vpar_gk_mid, upar_gk_mid, mu_gk, v_gk, ps_vol_gk, lost_gc, &
-       & x_ring, y_ring, z_ring, initialize_gk, sort_gk_markers
+       & x_ring, y_ring, z_ring, refilled_mid, initialize_gk, sort_gk_markers
   use load_gk_mod, only: load_gk
   use gyro_ring_mod, only: set_gyro_phase, gyro_ring
   use gyro_average_mod, only: gyro_average
@@ -64,6 +64,7 @@ program main
   real(p_), allocatable :: xdrift0(:), ydrift0(:), zdrift0(:), zdrift00(:), mirror_force(:), upar_dot(:)
   real(p_), allocatable :: xdrift1(:), ydrift1(:), zdrift1(:)
   real(p_), allocatable :: w_new(:), xgc_new(:), zgc_new(:), ygc_new(:), vpar_new(:), upar_new(:)
+  real(p_), allocatable :: corrector_dt(:)
   real(p_), allocatable :: phix_ga(:), phiy_ga(:), phiz_ga(:), ax_ga(:), ay_ga(:), az_ga(:)
   real(p_), allocatable :: ahx_ga(:), ahy_ga(:), ahz_ga(:), ah_ga(:) !gyro-averaged perturbations
   real(p_), dimension(:,:), allocatable :: density_left, density_right !gk density
@@ -253,6 +254,7 @@ program main
   call prepare_ampere_matrix()
   t2=mpi_wtime(); if(myid.eq.0) write(*,*) 'wall_time (seconds) used before main time loop=', t2-t1
 
+  allocate(corrector_dt(nmmax))
   allocate(phix_ga(nmmax), phiy_ga(nmmax), phiz_ga(nmmax)) ! _ga stands for "gyro-average"
   allocate(ax_ga(nmmax), ay_ga(nmmax), az_ga(nmmax))
   allocate(ahx_ga(nmmax), ahy_ga(nmmax), ahz_ga(nmmax))
@@ -301,7 +303,8 @@ program main
              & phix_ga, phiy_ga, phiz_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga, w_gk(:,ns), w_gk_mid(:,ns))
         call push_gc(ns, lost_gc(:,ns), one_half*dtao_gk(ns), xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, ah_ga, &
              & xdrift1, zdrift1, ydrift1, xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), upar_gk(:,ns), &
-             & w_gk_mid(:,ns), xgc_mid(:,ns), zgc_mid(:,ns), ygc_mid(:,ns), vpar_gk_mid(:,ns), upar_gk_mid(:,ns))
+             & w_gk_mid(:,ns), xgc_mid(:,ns), zgc_mid(:,ns), ygc_mid(:,ns), vpar_gk_mid(:,ns), upar_gk_mid(:,ns), &
+             & refilled=refilled_mid(:,ns))
 
         lost_gc(1:nm,ns) = lost_gc(1:nm,ns) .or. xgc_mid(1:nm,ns)>xupp .or. xgc_mid(1:nm,ns)<xlow
         call sort_gk_markers(ns, zgc_mid(:,ns), step=1)
@@ -334,14 +337,28 @@ program main
              &  phix_ga, phiy_ga, phiz_ga, ax_ga, ay_ga, az_ga, ahx_ga, ahy_ga, ahz_ga, &
              & xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, zdrift00, xdrift1, zdrift1, ydrift1)
 
+        ! A midpoint refill starts a new orbit segment with zero perturbation weight.
+        ! Use that state as the corrector base and advance only the remaining half-step.
+        corrector_dt(1:nm) = dtao_gk(ns)
+        do k = 1, nm
+           if (.not. refilled_mid(k,ns)) cycle
+           corrector_dt(k) = one_half*dtao_gk(ns)
+           xgc(k,ns) = xgc_mid(k,ns)
+           zgc(k,ns) = zgc_mid(k,ns)
+           ygc(k,ns) = ygc_mid(k,ns)
+           vpar_gk(k,ns) = vpar_gk_mid(k,ns)
+           upar_gk(k,ns) = upar_gk_mid(k,ns)
+           w_gk(k,ns) = w_gk_mid(k,ns)
+        enddo
+
         call push_gk_weight(ns, lost_gc(:,ns), dtao_gk(ns),  xgc_mid(:,ns), &
              & vpar_gk_mid(:,ns), v_gk(:,ns), xdrift0, ydrift0, zdrift0, zdrift00, &
              & mirror_force, xdrift1, ydrift1, zdrift1, &
-             & phix_ga, phiy_ga, phiz_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga, w_gk(:,ns), w_new(:))
+             & phix_ga, phiy_ga, phiz_ga, ahx_ga, ahy_ga, ahz_ga, ah_ga, w_gk(:,ns), w_new(:), marker_dt=corrector_dt)
         w_gk(1:nm, ns) = w_new(1:nm) ! update
         call push_gc(ns, lost_gc(:,ns), dtao_gk(ns), xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, ah_ga, &
              & xdrift1, zdrift1, ydrift1, xgc(:,ns), zgc(:,ns), ygc(:,ns), vpar_gk(:,ns), upar_gk(:,ns), &
-             & w_gk(:,ns), xgc_new(:), zgc_new(:), ygc_new(:), vpar_new(:), upar_new(:))
+             & w_gk(:,ns), xgc_new(:), zgc_new(:), ygc_new(:), vpar_new(:), upar_new(:), marker_dt=corrector_dt)
         xgc(1:nm, ns) = xgc_new(1:nm) ! Update
         zgc(1:nm, ns) = zgc_new(1:nm) ! Update
         ygc(1:nm, ns) = ygc_new(1:nm) ! Update

@@ -2,7 +2,7 @@ module gk_weight_pusher
 contains
   pure  subroutine push_gk_weight(ns, lost, dtao, radcor, vpar, v, &
        & xdrift0, ydrift0, zdrift0, zdrift00, mirror_force, xdrift1, ydrift1, zdrift1, &
-       & phix, phiy, phiz, ahx, ahy, ahz, ah, w, w_new) 
+       & phix, phiy, phiz, ahx, ahy, ahz, ah, w, w_new, marker_dt) 
     use constants, only: p_, two, kev
     use normalizing, only: vu, qu, tu
     use gk_module, only: charge_gk, mass_gk, vn_gk, ps_vol_gk, w_unit, gk_nonlinear, nm_gk
@@ -21,6 +21,8 @@ contains
     real(p_), intent(in) :: phix(:), phiy(:), phiz(:), ahx(:), ahy(:), ahz(:), ah(:)
     real(p_), intent(in) :: w(:) !weight at t_n
     real(p_), intent(out) :: w_new(:) !weight at t_n+dtao
+    real(p_), optional, intent(in) :: marker_dt(:) !overrides dtao for a mixed-duration corrector
+    real(p_) :: dt_k
     real(p_) :: gradient, t0, n0, norm, norm2, rate, x, dfdx, dfdE, E
     integer :: k, nm
 
@@ -47,7 +49,9 @@ contains
             & + norm2*vpar(k)*(ahx(k)*xdrift1(k)+ ahy(k)*ydrift1(k) + ahz(k)*zdrift1(k))*gk_nonlinear(ns) & 
             & - norm2*(-mirror_force(k))*ah(k)
 
-       w_new(k) = w(k) + rate* f0(x, v(k), ns)*ps_vol_gk(k,ns)/w_unit*dtao
+       dt_k = dtao
+       if (present(marker_dt)) dt_k = marker_dt(k)
+       w_new(k) = w(k) + rate* f0(x, v(k), ns)*ps_vol_gk(k,ns)/w_unit*dt_k
     enddo
 
     return
@@ -67,7 +71,9 @@ contains
             & - norm2*vpar(k)*(ahx(k)*xdrift0(k)+ ahy(k)*ydrift0(k) + ahz(k)*zdrift0(k))*dfdE &
             & - norm2*vpar(k)*(ahx(k)*xdrift1(k)+ ahy(k)*ydrift1(k) + ahz(k)*zdrift1(k))*dfdE*gk_nonlinear(ns) & 
             & + norm2*(-mirror_force(k))*ah(k)*dfdE
-       w_new(k) = w(k) + rate*ps_vol_gk(k,ns)*vn_gk(ns)**3/w_unit*dtao
+       dt_k = dtao
+       if (present(marker_dt)) dt_k = marker_dt(k)
+       w_new(k) = w(k) + rate*ps_vol_gk(k,ns)*vn_gk(ns)**3/w_unit*dt_k
 
     enddo
 

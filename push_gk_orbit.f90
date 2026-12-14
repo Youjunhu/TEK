@@ -1,7 +1,8 @@
 module gk_trajectory_pusher
 contains
   pure subroutine push_gc(ns, lost, dt, xdrift0, zdrift0, ydrift0, mirror_force, upar_dot, ah, &
-       & xdrift1, zdrift1, ydrift1, x_old, z_old, y_old, vpar_old, upar_old, weight, x_new, z_new, y_new, vpar_new, upar_new)
+       & xdrift1, zdrift1, ydrift1, x_old, z_old, y_old, vpar_old, upar_old, weight, x_new, z_new, y_new, vpar_new, upar_new, &
+       & refilled, marker_dt)
     use constants, only: p_, pi, twopi, one_half
     use normalizing, only: Bn, Ln, qu, vu, Tu
     use gk_module, only: nm_gk, charge_sign_gk, gk_nonlinear
@@ -17,11 +18,14 @@ contains
     real(p_), intent(in) :: x_old(:), y_old(:), z_old(:), vpar_old(:), upar_old(:)
     real(p_), intent(inout) :: weight(:)
     real(p_), intent(out) :: x_new(:), y_new(:), z_new(:), vpar_new(:), upar_new(:)
-    real(p_) :: xdrift, zdrift, ydrift, norm
+    logical, optional, intent(out) :: refilled(:)
+    real(p_), optional, intent(in) :: marker_dt(:) !overrides dt for a mixed-duration corrector
+    real(p_) :: xdrift, zdrift, ydrift, norm, dt_k
     integer :: nm, k
 
     norm = charge_sign_gk(ns)*twopi*Tu/(Bn*Ln*qu*vu)
     nm = nm_gk(ns)
+    if (present(refilled)) refilled(1:nm) = .false.
     do k = 1, nm
        if(lost(k) .eqv. .true.) then
           x_new(k) = x_old(k)
@@ -42,12 +46,14 @@ contains
           ydrift = ydrift0(k)
        endif
 
-       x_new(k) = x_old(k) + xdrift*dt
-       z_new(k) = z_old(k) + zdrift*dt
-       y_new(k) = y_old(k) + ydrift*dt
+       dt_k = dt
+       if (present(marker_dt)) dt_k = marker_dt(k)
+       x_new(k) = x_old(k) + xdrift*dt_k
+       z_new(k) = z_old(k) + zdrift*dt_k
+       y_new(k) = y_old(k) + ydrift*dt_k
 
-       upar_new(k)  = upar_old(k) + upar_dot(k)*dt
-       vpar_new(k)  = vpar_old(k) + mirror_force(k)*dt
+       upar_new(k)  = upar_old(k) + upar_dot(k)*dt_k
+       vpar_new(k)  = vpar_old(k) + mirror_force(k)*dt_k
        !vpar_new(k) = upar_new(k) - ah(k)*norm
 
        ! Comment out the following if-structure if you do not want particle refilling:
@@ -56,6 +62,7 @@ contains
           z_new(k) = - z_old(k)
           y_new(k) = y_old(k) + 2*qxfunc(x_old(k))*z_old(k)
           weight(k) = 0
+          if (present(refilled)) refilled(k) = .true.
         endif
 
        if ((z_new(k) .ge. pi) .or. (z_new(k) < -pi)) then
