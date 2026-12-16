@@ -32,23 +32,21 @@ contains
        kernel2 = kernel*vpar_gk(k)*(vn_gk(ns)/vu) !for computing parallel current
 
        do kr = 1, npt0 !loop over the points on a gyro-ring
-          i=floor((y_ring(kr,k)-ygrid(1))/dtor+1) 
-          cy1=(y_ring(kr,k)-ygrid(i))/dtor
-          cy2=one-cy1
+          i = min(m, max(1, 1 + floor((y_ring(kr,k)-ygrid(1))/dtor)))
+          cy1 = (y_ring(kr,k)-ygrid(i))/dtor
+          cy2 = one-cy1
 
-          j=floor((x_ring(kr,k)-xgrid(1))/dradcor+1)
-          cx1= (x_ring(kr,k)-xgrid(j))/dradcor
-          cx2=one-cx1
+          j = 1 + floor((x_ring(kr,k)-xgrid(1))/dradcor)
+          cx1 = (x_ring(kr,k)-xgrid(j))/dradcor
+          cx2 = one-cx1
 
           cz1 = (z_ring(kr,k) - theta_start)/dtheta2
-          !cz1 = max(cz1, zero) ! z of gyro-ring can exceed the z cell, so we need to truncate it.
-          !cz1 = min(cz1, one)
           cz2 = one - cz1
 
-          i_plus1=i+1
-          if(i.eq.m) i_plus1=1 !periodic condition
-          j_plus1=j+1
-          if(j.eq.n) cycle ! particle is out of radial computational region
+          i_plus1 = i+1
+          if(i==m) i_plus1=1 !periodic condition
+          j_plus1 = j+1
+          if(j==n) cycle ! particle is out of radial computational region
 
           density_left(i,j) = density_left(i,j) +kernel*cz2*cy2*cx2
           density_left(i_plus1,j) = density_left(i_plus1,j)  +kernel*cz2*cy1*cx2

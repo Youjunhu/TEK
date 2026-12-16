@@ -71,7 +71,7 @@ contains
 
   subroutine solve_poisson(density_left, density_right, potential, phix, phiy, phiz, phi_dft)
     use constants, only: p_, zero, elementary_charge
-    use magnetic_coordinates, only: m=>mtor, n=>nrad, jacobian_av, abs_jacobian, &
+    use magnetic_coordinates, only: m=>mtor, n=>nrad, jacobian_av2, abs_jacobian, &
          & mpar, xgrid, dradcor, dtor
     use control_parameters, only: fk_switch, n0_radial_filter, dt_omega_i_axis, &
          & ismooth, nh_min, nh_max, adiabatic_electrons, mfilter
@@ -117,13 +117,13 @@ contains
 
     if((adiabatic_electrons .eqv. .true.) .and. (nh_min==0)) then
        ! Solve for n=0 component while neglecting the electron contribution in the poisson_matrix.
-       !The solution is incoorrect, but the surface averaging of it equals to the surface average of the correct solution
+       !The solution is incoorrect, but the surface averaging of it is equal to the surface average of the correct solution
        kn=0; call ZGETRS_wrapper(kn, poisson_matrix0, IPIV0, source_dft(kn,:), phi_dft(kn,:))
        ! Convert to real type and include the Jacobian (to perform magnetic surface average):
        phi_n0(:) = real(phi_dft(0,:)) * abs_jacobian(ipol_eq, 2:n-1)
 
        call MPI_Allreduce(phi_n0, sum_phi, n-2, MPI_Double, MPI_sum, tube_comm, ierr)
-       av_phi(:) = (sum_phi(:)/mpar)/jacobian_av(2:n-1) !magnetic surface averaging
+       av_phi(:) = (sum_phi(:)/mpar)/jacobian_av2(2:n-1) !magnetic surface averaging
        do j = 1, n-2 !add <phi> to the right-hand side
           x = xgrid(j+1)
           coeff = (ne_object%func(x)/nu)*(elementary_charge/qu)**2/(te_object%func(x)/tu)

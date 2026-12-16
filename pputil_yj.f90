@@ -35,7 +35,8 @@ CONTAINS
     dzz = lz / nvp
     s_counts = 0
     DO ip = 1, np
-       iz = INT((xp(ip)+ lz/2)/dzz)
+       ! For a wrapped angle just below lz/2, the quotient can round to nvp.
+       iz = MIN(nvp-1, INT((xp(ip)+ lz/2)/dzz))
        IF( iz .ne. GCLR )  s_counts(iz) = s_counts(iz) + 1
     END DO
     s_displ(0) = 0
@@ -66,7 +67,7 @@ CONTAINS
     isb(0:nvp-1) = s_displ(0:nvp-1)
     ih = 0
     DO ip = 1, np
-       iz = INT((xp(ip)+ lz/2)/dzz)
+       iz = MIN(nvp-1, INT((xp(ip)+ lz/2)/dzz))
        IF( iz .ne. GCLR ) THEN
           isb(iz) = isb(iz) + 1
           ipsend(isb(iz)) = ip

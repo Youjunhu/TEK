@@ -60,7 +60,7 @@ contains
        if ((x_new(k) > xupp) .or. (x_new(k) < xlow) ) then
           x_new(k) = x_old(k)
           z_new(k) = - z_old(k)
-          y_new(k) = y_old(k) + 2*qxfunc(x_old(k))*z_old(k)
+          y_new(k) = y_old(k) !+ 2*qxfunc(x_old(k))*z_old(k)
           weight(k) = 0
           if (present(refilled)) refilled(k) = .true.
         endif

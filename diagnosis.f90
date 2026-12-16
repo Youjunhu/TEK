@@ -91,17 +91,17 @@ contains
           ptcl_flux0(j) = ptcl_flux0(j)*w_unit            *vn_gk(ns)   /dv(j) 
           heat_flux0(j) = heat_flux0(j)*w_unit*mass_gk(ns)*vn_gk(ns)**3/dv(j) !in unit m^2/s
 
-          density_perturb(j) = density_perturb(j)*w_unit/dv(j) 
+          density_perturb(j) = density_perturb(j) * w_unit / dv(j) 
           gyro_bohm(j) = sqrt(mass_gk(ns))*sqrt(gkt_func(x,ns)*kev)**3/(minor_a*Baxis**2*charge_gk(ns)**2) !in unit m^2/s
           !gradient = -gkn_func(x,ns)*gkdtdx_func(x,ns)*kev*sum(grad_psi(:,jeq))/mpol !assume constant density
           !diffusivity(j) = 2./3.0*heat_flux(j)/gradient
        enddo
        !write(u1(ns),'(999(1pe20.8))') time, sum(diffusivity)/nsub, sum(diffusivity/gyro_bohm)/nsub, &
-       write(u1(ns),'(999(1pe20.8))')  time, sum(heat_flux)/nsub, (heat_flux(j), j=1, nsub)
-       write(u2(ns),'(999(1pe20.8))')  time, sum(ptcl_flux)/nsub, (ptcl_flux(j), j=1, nsub)
-       write(u1b(ns),'(999(1pe20.8))') time, sum(heat_flux0)/nsub, (heat_flux0(j), j=1, nsub)
-       write(u2b(ns),'(999(1pe20.8))') time, sum(ptcl_flux0)/nsub, (ptcl_flux0(j), j=1, nsub)
-       write(u3(ns), '(999(1pe20.8))') time, sum(density_perturb)/nsub, (density_perturb(j), j=1, nsub)
+       write(u1(ns),'(999(1pe20.8))')  time, sum(heat_flux*dv)/sum(dv), (heat_flux(j), j=1, nsub)
+       write(u2(ns),'(999(1pe20.8))')  time, sum(ptcl_flux*dv)/sum(dv), (ptcl_flux(j), j=1, nsub)
+       write(u1b(ns),'(999(1pe20.8))') time, sum(heat_flux0*dv)/sum(dv), (heat_flux0(j), j=1, nsub)
+       write(u2b(ns),'(999(1pe20.8))') time, sum(ptcl_flux0*dv)/sum(dv), (ptcl_flux0(j), j=1, nsub)
+       write(u3(ns), '(999(1pe20.8))') time, sum(density_perturb*dv)/sum(dv), (density_perturb(j), j=1, nsub)
     endif
 
   end subroutine compute_particle_and_heat_flux

@@ -428,10 +428,10 @@ subroutine plasma_volume_of_computational_region(vol)
      enddo
   enddo
 
-  vol=0._p_
-  do i=1,mpol-1
-     do j=1,nrad
-        vol = vol + dv(i,j)
+  vol = 0._p_
+  do i = 1, mpol-1
+     do j = 1, nrad-1
+        vol = vol + (dv(i,j) + dv(i,j+1))/two
      enddo
   enddo
 

@@ -331,7 +331,7 @@ end function random_yj
   end subroutine cross_product_in_cartesian
 
 
-    elemental subroutine shift_toroidal(a, range) !shift "a" into the range [0:range]
+    elemental subroutine shift_toroidal(a, range) !shift "a" into the range [0:range)
     use constants,only:p_
     implicit none
     real(p_), intent(in) :: range !is positive
@@ -343,6 +343,7 @@ end function random_yj
     ! if(a<0) a = a + range
 
     a = modulo(a, range)
+    if(a >= range) a = 0
   end subroutine shift_toroidal
 
 
